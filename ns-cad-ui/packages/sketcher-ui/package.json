@@ -1,0 +1,24 @@
+{
+    "name": "@ns-cad/sketcher-ui",
+    "version": "0.1.0",
+    "private": true,
+    "main": "dist/index.js",
+    "module": "dist/index.mjs",
+    "types": "dist/index.d.ts",
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "lint": "echo \"TODO: add lint for sketcher-ui\""
+    },
+    "dependencies": {
+        "@ns-cad/sketcher-core": "workspace:*",
+        "antd": "^5.21.0",
+        "react": "^18.3.1"
+    },
+    "peerDependencies": {
+        "react": "^18.3.1",
+        "antd": "^5.21.0"
+    },
+    "devDependencies": {
+        "@types/react": "^18.3.3"
+    }
+}

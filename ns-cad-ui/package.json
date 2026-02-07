@@ -1,0 +1,19 @@
+{
+  "name": "ns-cad-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monorepo for ns-cad UI platform (sketcher, dwg-converter, drawing-review, cad-linter).",
+  "scripts": {
+    "dev": "pnpm --filter @ns-cad/web dev",
+    "build": "pnpm --filter @ns-cad/web build",
+    "lint": "pnpm lint --recursive"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "packageManager": "pnpm@10.22.0",
+  "dependencies": {
+    "dxf-viewer": "^1.0.46",
+    "three": "^0.181.2"
+  }
+}

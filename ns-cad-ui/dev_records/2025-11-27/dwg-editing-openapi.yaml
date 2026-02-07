@@ -1,0 +1,417 @@
+openapi: 3.0.3
+info:
+  title: DWG/DXF 简单编辑接口
+  version: 1.0.0
+  description: |
+    面向 /dwg-converter 页面使用的 DWG/DXF 简单编辑接口。
+    后端持有原始 DWG/DXF 文档（通过 docId 标识），前端使用 JSON UI 模型渲染和交互，
+    通过“操作列表（operations）”驱动后端对原始 CAD 模型进行更新，并支持导出 DWG/DXF。
+
+servers:
+  - url: /
+    description: 相对站点根路径
+
+tags:
+  - name: DWG
+    description: DWG/DXF 上传、预览与编辑相关接口
+
+paths:
+  /api/dwg/open:
+    post:
+      tags:
+        - DWG
+      summary: 上传并打开 DWG/DXF 文档
+      description: |
+        上传 DWG/DXF 文件，后端解析并创建文档会话，返回 docId 与初始 UI 模型。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: DWG/DXF 文件内容
+                fileName:
+                  type: string
+                  description: 原始文件名（可选）
+                options:
+                  $ref: "#/components/schemas/OpenOptions"
+      responses:
+        "200":
+          description: 上传并解析成功，返回文档会话与初始 UI 模型
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenDocumentResponse"
+        "400":
+          description: 请求参数错误或文件格式不支持
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误或 CAD 库解析失败
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/dwg/apply-operations:
+    post:
+      tags:
+        - DWG
+      summary: 应用编辑操作列表
+      description: |
+        将前端提交的操作列表应用到后端持有的原始 CAD 模型中。
+        典型操作包括：移动图元（MOVE_ENTITY）、修改文字内容（EDIT_TEXT）。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyOperationsRequest"
+      responses:
+        "200":
+          description: 操作应用成功，返回新的版本号和被更新的实体
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplyOperationsResponse"
+        "400":
+          description: 请求参数错误或包含不支持的操作类型
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 文档会话不存在或已过期
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: 版本冲突（baseVersion 与服务器当前版本不一致）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误或 CAD 库应用操作失败
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/dwg/export:
+    post:
+      tags:
+        - DWG
+      summary: 导出 DWG/DXF 文件
+      description: |
+        基于当前服务器端 CAD 模型状态导出 DWG/DXF 文件。
+        正常情况下以文件流形式返回；错误场景返回 JSON 错误信息。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportRequest"
+      responses:
+        "200":
+          description: 导出成功，返回 DWG/DXF 文件流
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: 请求参数错误或不支持的导出格式
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 文档会话不存在或已过期
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误或导出失败
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    OpenOptions:
+      type: object
+      description: 上传解析选项（预留，按需扩展）
+      properties:
+        simplifyForPreview:
+          type: boolean
+          description: 是否对预览几何进行简化（仅影响 UI，不影响原始数据）
+        includeLayers:
+          type: array
+          description: 需要解析的 layer 列表（为空表示全部）
+          items:
+            type: string
+
+    OpenDocumentResponse:
+      type: object
+      description: 上传并打开 DWG/DXF 文档的响应
+      properties:
+        docId:
+          type: string
+          description: 文档会话唯一 ID
+        version:
+          type: integer
+          format: int64
+          description: 当前文档版本号
+        uiModel:
+          $ref: "#/components/schemas/UiModel"
+      required:
+        - docId
+        - version
+        - uiModel
+
+    UiModel:
+      type: object
+      description: 前端使用的 UI JSON 模型
+      properties:
+        docId:
+          type: string
+          description: 文档会话 ID
+        version:
+          type: integer
+          format: int64
+          description: 当前 UI 模型基于的版本号
+        entities:
+          type: array
+          description: 可渲染和可交互实体列表
+          items:
+            $ref: "#/components/schemas/UiEntity"
+      required:
+        - docId
+        - version
+        - entities
+
+    UiEntity:
+      type: object
+      description: 单个可渲染实体的 UI 视图
+      properties:
+        entityId:
+          type: string
+          description: 后端分配的实体唯一 ID（通常映射到 DXF handle）
+        type:
+          type: string
+          description: 实体类型（LINE、LWPOLYLINE、CIRCLE、ARC、TEXT 等）
+        layer:
+          type: string
+          description: 实体所属图层
+        visible:
+          type: boolean
+          description: 是否在当前视图中可见
+          default: true
+        uiGeom:
+          $ref: "#/components/schemas/UiGeom"
+        uiText:
+          $ref: "#/components/schemas/UiText"
+      required:
+        - entityId
+        - type
+        - layer
+        - visible
+
+    UiGeom:
+      type: object
+      description: 为前端渲染准备的几何信息（视图层）
+      properties:
+        x:
+          type: number
+          format: double
+          description: 参考点 X 坐标（单位与 CAD 模型一致）
+        y:
+          type: number
+          format: double
+          description: 参考点 Y 坐标（单位与 CAD 模型一致）
+        rotation:
+          type: number
+          format: double
+          description: 旋转角度（度）
+
+    UiText:
+      type: object
+      description: 为前端渲染准备的文字信息（视图层）
+      properties:
+        content:
+          type: string
+          description: 文本内容
+        fontSize:
+          type: number
+          format: double
+          description: 字号（逻辑大小）
+
+    ApplyOperationsRequest:
+      type: object
+      description: 应用编辑操作列表的请求
+      properties:
+        docId:
+          type: string
+          description: 目标文档会话 ID
+        baseVersion:
+          type: integer
+          format: int64
+          description: 前端认为当前编辑基于的版本号
+        operations:
+          type: array
+          description: 要应用的操作列表
+          items:
+            $ref: "#/components/schemas/Operation"
+      required:
+        - docId
+        - baseVersion
+        - operations
+
+    Operation:
+      type: object
+      description: 单个编辑操作
+      properties:
+        opId:
+          type: string
+          description: 操作唯一 ID，用于幂等重试
+        type:
+          type: string
+          description: 操作类型（如 MOVE_ENTITY、EDIT_TEXT）
+          enum:
+            - MOVE_ENTITY
+            - EDIT_TEXT
+        entityId:
+          type: string
+          description: 目标实体 ID
+        payload:
+          $ref: "#/components/schemas/OperationPayload"
+      required:
+        - opId
+        - type
+        - entityId
+        - payload
+
+    OperationPayload:
+      type: object
+      description: 操作参数，根据不同 type 有不同字段
+      properties:
+        dx:
+          type: number
+          format: double
+          description: X 方向平移量（用于 MOVE_ENTITY）
+        dy:
+          type: number
+          format: double
+          description: Y 方向平移量（用于 MOVE_ENTITY）
+        newText:
+          type: string
+          description: 新的文字内容（用于 EDIT_TEXT）
+        keepStyle:
+          type: boolean
+          description: 是否保留原有文字样式（用于 EDIT_TEXT）
+
+    ApplyOperationsResponse:
+      type: object
+      description: 应用编辑操作列表后的响应
+      properties:
+        success:
+          type: boolean
+          description: 是否全部操作成功应用
+        docId:
+          type: string
+          description: 文档会话 ID
+        newVersion:
+          type: integer
+          format: int64
+          description: 应用操作后的最新版本号
+        updatedEntities:
+          type: array
+          description: 被修改的实体的最新 UI 数据（可选，前端可据此局部刷新）
+          items:
+            $ref: "#/components/schemas/UiEntityPatch"
+        errors:
+          type: array
+          description: 各个操作的错误信息（如部分失败）
+          items:
+            $ref: "#/components/schemas/OperationError"
+      required:
+        - success
+        - docId
+        - newVersion
+
+    UiEntityPatch:
+      type: object
+      description: 实体的 UI 差异更新（部分字段）
+      properties:
+        entityId:
+          type: string
+          description: 实体 ID
+        uiGeom:
+          $ref: "#/components/schemas/UiGeom"
+        uiText:
+          $ref: "#/components/schemas/UiText"
+      required:
+        - entityId
+
+    OperationError:
+      type: object
+      description: 单个操作执行失败的错误信息
+      properties:
+        opId:
+          type: string
+          description: 对应的操作 ID
+        errorCode:
+          type: string
+          description: 错误码
+        message:
+          type: string
+          description: 错误描述
+
+    ExportRequest:
+      type: object
+      description: 导出 DWG/DXF 的请求
+      properties:
+        docId:
+          type: string
+          description: 目标文档会话 ID
+        targetFormat:
+          type: string
+          description: 导出目标格式
+          enum:
+            - dwg
+            - dxf
+      required:
+        - docId
+        - targetFormat
+
+    ErrorResponse:
+      type: object
+      description: 通用错误响应结构
+      properties:
+        success:
+          type: boolean
+          description: 是否成功，一般为 false
+          default: false
+        errorCode:
+          type: string
+          description: 错误码（如 DOC_NOT_FOUND、INVALID_REQUEST 等）
+        message:
+          type: string
+          description: 错误描述
+      required:
+        - success
+        - errorCode
+        - message
+

@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 智能图纸库检索系统 (jQuery版)</title>
+    <!-- 引入 jQuery -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        /* 现有样式保持不变，只添加新的样式 */
+
+        /* 添加图片加载相关的样式 */
+        .card-img.loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f5f5f5;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #e5e7eb;
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @@keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .card-img img {
+            transition: opacity 0.3s ease;
+        }
+
+            .card-img img.loaded {
+                opacity: 1;
+            }
+
+            .card-img img:not(.loaded) {
+                opacity: 0;
+            }
+    </style>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-sub: #6b7280;
+            --border-color: #e5e7eb;
+            --ai-bubble-bg: #eff6ff;
+            --user-bubble-bg: #dbeafe;
+            --success-color: #10b981;
+            --analysis-bg: #ecfdf5;
+            --analysis-border: #a7f3d0;
+            --analysis-text: #065f46;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        header {
+            background-color: var(--card-bg);
+            height: 60px;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            z-index: 10;
+            justify-content: space-between;
+        }
+
+            header .logo {
+                font-size: 20px;
+                font-weight: 700;
+                color: var(--primary-color);
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+
+        .toggle-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border: 1px solid var(--border-color);
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            color: var(--text-main);
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+            .toggle-btn:hover {
+                background-color: var(--bg-color);
+                border-color: var(--primary-color);
+                color: var(--primary-color);
+            }
+
+            .toggle-btn svg {
+                transition: transform 0.3s ease;
+            }
+
+        /* Main Layout */
+        main {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 60px);
+            position: relative;
+        }
+
+        /* Left Side: Results Area */
+        .results-area {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s ease;
+        }
+
+        .results-header {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+            .results-header h2 {
+                font-size: 18px;
+                font-weight: 600;
+            }
+
+        .results-stats {
+            color: var(--text-sub);
+            font-size: 14px;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        /* Card Style */
+        .card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+        }
+
+            .card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+                border-color: var(--primary-color);
+            }
+
+        .card-img {
+            width: 100%;
+            height: 160px;
+            object-fit: cover;
+            background-color: #e5e7eb;
+            position: relative;
+        }
+
+        .card-type {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            z-index: 2;
+        }
+
+        .card-body {
+            padding: 16px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--text-main);
+        }
+
+        .card-meta {
+            font-size: 13px;
+            color: var(--text-sub);
+            margin-bottom: 12px;
+        }
+
+        /* Match Score Bar */
+        .match-container {
+            margin-top: auto;
+        }
+
+        .match-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-sub);
+            margin-bottom: 4px;
+        }
+
+        .match-score {
+            color: var(--primary-color);
+            font-weight: bold;
+        }
+
+        .progress-bg {
+            height: 6px;
+            background-color: #e5e7eb;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-color), #60a5fa);
+            border-radius: 3px;
+        }
+
+        /* Right Side: AI Chat Area */
+        .ai-sidebar {
+            width: 400px;
+            background-color: var(--card-bg);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.02);
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+            .ai-sidebar.hidden {
+                width: 0;
+                min-width: 0;
+                opacity: 0;
+                border: none;
+            }
+
+        .chat-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: normal;
+            min-width: 400px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--success-color);
+            border-radius: 50%;
+        }
+
+        .chat-history {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background-color: #fafafa;
+            white-space: normal;
+            min-width: 400px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.5;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+            white-space: normal;
+        }
+
+        @@keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            background-color: var(--ai-bubble-bg);
+            color: var(--text-main);
+            border-bottom-left-radius: 2px;
+            border: 1px solid #dbeafe;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background-color: var(--primary-color);
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+
+        /* Analysis Log Style */
+        .analysis-log {
+            align-self: flex-start;
+            background-color: var(--analysis-bg);
+            border: 1px dashed var(--analysis-border);
+            color: var(--analysis-text);
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            padding: 10px;
+            border-radius: 6px;
+            width: 100%;
+            margin-bottom: 5px;
+        }
+
+        .analysis-title {
+            font-weight: bold;
+            margin-bottom: 4px;
+            display: block;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.8;
+        }
+
+        .analysis-step {
+            margin: 2px 0;
+            padding-left: 12px;
+            position: relative;
+        }
+
+            .analysis-step::before {
+                content: ">";
+                position: absolute;
+                left: 0;
+                color: var(--success-color);
+            }
+
+        .chat-input-area {
+            padding: 20px;
+            border-top: 1px solid var(--border-color);
+            background-color: var(--card-bg);
+            min-width: 400px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            gap: 10px;
+        }
+
+        textarea {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            resize: none;
+            height: 50px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+            textarea:focus {
+                border-color: var(--primary-color);
+            }
+
+        button.send-btn {
+            width: 50px;
+            height: 50px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+
+            button.send-btn:hover {
+                background-color: var(--primary-hover);
+            }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal {
+            background-color: white;
+            width: 600px;
+            max-width: 90%;
+            border-radius: 12px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            animation: scaleIn 0.2s ease;
+        }
+
+        @@keyframes scaleIn {
+            from {
+                transform: scale(0.95);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--text-sub);
+        }
+
+        .modal-body {
+            padding: 20px;
+            display: flex;
+            gap: 20px;
+        }
+
+        .modal-img-large {
+            width: 200px;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .modal-info {
+            flex: 1;
+        }
+
+        .info-row {
+            display: flex;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .info-label {
+            width: 80px;
+            color: var(--text-sub);
+            font-weight: 500;
+        }
+
+        .info-value {
+            color: var(--text-main);
+            flex: 1;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            background-color: #e5e7eb;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-right: 5px;
+            color: var(--text-main);
+        }
+
+        .modal-footer {
+            padding: 15px 20px;
+            background-color: #f9fafb;
+            text-align: right;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .action-btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: white;
+            cursor: pointer;
+            font-size: 14px;
+            margin-left: 8px;
+            transition: all 0.2s;
+        }
+
+            .action-btn.primary {
+                background-color: var(--primary-color);
+                color: white;
+                border-color: var(--primary-color);
+            }
+
+            .action-btn:hover {
+                opacity: 0.9;
+            }
+
+        /* Typing Indicator */
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 8px 0;
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            background: var(--text-sub);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+            .dot:nth-child(1) {
+                animation-delay: -0.32s;
+            }
+
+            .dot:nth-child(2) {
+                animation-delay: -0.16s;
+            }
+
+        @@keyframes bounce {
+            0%, 80%, 100% {
+                transform: scale(0);
+            }
+
+            40% {
+                transform: scale(1);
+            }
+        }
+
+        /* Responsive */
+        @@media (max-width: 768px) {
+            .ai-sidebar {
+                position: absolute;
+                right: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 20;
+                transform: translateX(0);
+                width: 100%;
+                border-left: 1px solid var(--border-color);
+            }
+
+                .ai-sidebar.hidden {
+                    width: 100%;
+                    transform: translateX(100%);
+                    opacity: 1;
+                }
+
+            .chat-header, .chat-history, .chat-input-area {
+                min-width: unset;
+                width: 100%;
+            }
+
+            .modal-body {
+                flex-direction: column;
+            }
+
+            .modal-img-large {
+                width: 100%;
+                height: 150px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <svg style="width: 24px; height: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
+            AI CAD 图纸库
+        </div>
+
+        <div>
+            <a href="gallery.html" target="_blank">cad图库</a>
+        </div>
+
+        <button class="toggle-btn" id="sidebarToggle">
+            <span id="toggleText">隐藏 AI 助手</span>
+            <svg id="toggleIcon" style="width: 16px; height: 16px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+            </svg>
+        </button>
+    </header>
+
+    <main>
+        <!-- 左侧：结果展示区 -->
+        <aside class="results-area">
+            <div class="results-header">
+                <h2>检索结果</h2>
+                <span class="results-stats" id="resultCount">共找到 0 张图纸</span>
+            </div>
+            <div class="grid-container" id="resultsGrid">
+                <!-- 初始状态 -->
+                <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-sub);">
+                    <svg style="width: 48px; height: 48px; margin-bottom: 10px; opacity: 0.5;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <p>请在右侧输入关键词（如：齿轮、发动机、户型图）开始搜索</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 右侧：AI交互区 -->
+        <section class="ai-sidebar" id="aiSidebar">
+            <div class="chat-header">
+                <div class="status-dot"></div>
+                AI 智能助手
+            </div>
+            <div class="chat-history" id="chatHistory">
+                <div class="message ai">
+                    你好！我是你的图纸库智能助手。我可以帮你分析需求并检索CAD图纸。请告诉我你需要什么类型的图纸。
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <div class="input-wrapper">
+                    <textarea id="userInput" placeholder="输入需求，例如：找一张变速箱的装配图..."></textarea>
+                    <button class="send-btn">
+                        <svg style="width: 20px; height: 20px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 图纸详情模态框 -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title" id="modalTitle">图纸标题</div>
+                <button class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="modalImgContainer" style="position: relative;">
+                    <div class="loading-spinner" id="modalSpinner"></div>
+                    <img src="" alt="Detail Preview" class="modal-img-large" id="modalImg" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+                </div>
+                <div class="modal-info">
+                    <div class="info-row">
+                        <div class="info-label">物料编号:</div>
+                        <div class="info-value" id="part_number_no"></div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-label">分类:</div>
+                        <div class="info-value" id="modalCategory"></div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-label">组装类型:</div>
+                        <div class="info-value" id="assembly_type"></div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-label">尺寸:</div>
+                        <div class="info-value" id="modalDims"></div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-label">描述:</div>
+                        <div class="info-value" id="modalDesc"></div>
+                    </div>
+                    <div class="info-row" style="align-items: start;">
+                        <div class="info-label">标签:</div>
+                        <div class="info-value" id="modalTags">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="action-btn preview">预览图纸</button>
+                <button class="action-btn primary">下载源文件</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局数据存储
+        let globalDatabase = [];
+
+        // 图片缓存对象
+        let imageCache = {};
+
+        // 分批加载控制变量
+        let currentBatchIndex = 0;
+        const BATCH_SIZE = 3; // 每批加载的图片数量
+        const BATCH_INTERVAL = 500; // 批次之间的间隔（毫秒）
+
+        // ==========================================
+        // 核心逻辑：数据归一化 (将复杂JSON转为简单UI数据)
+        // ==========================================
+        function normalizeData(rawItem) {
+            // 辅助安全取值函数
+            const safeGet = (obj, key, def) => (obj && obj[key] !== undefined) ? obj[key] : def;
+
+            const meta = rawItem.metadata_extraction || {};
+            const drawing = rawItem.drawing_info || {};
+            const cable = rawItem.cable_assembly || {};
+            const cableKey = cable.cable_construction_library?.construction_key || {};
+
+            return {
+                // 界面需要的核心字段映射
+                id: rawItem._id, // 唯一ID
+                raw: rawItem, // 保留原始数据供详情页使用
+
+                // 标题：优先使用 drawing_info.title，其次 cable.nickname
+                title: drawing.title || cable.nickname || "无标题图纸",
+
+                // 分类：使用 metadata_extraction.category
+                category: meta.category || "未分类",
+
+                // 型号：使用 cable_construction_library 的 part_number 或 cable_assembly 的 part_number
+                model: cableKey.part_number || cable.part_number || "N/A",
+
+                // 类型：使用 assembly_type
+                type: meta.assembly_type || "标准件",
+
+                // 标签：组合 application, assembly_type 等信息
+                tags: [
+                    meta.application,
+                    meta.assembly_type,
+                    cableKey.application_type
+                ].filter(t => t), // 过滤空值
+
+                // 描述：使用 extra_info.description
+                desc: rawItem.extra_info?.description || drawing.title || "暂无描述",
+
+                // 尺寸：使用 drawing_info.sheet (如 1/1) 或 cable.length_mm
+                dims: drawing.sheet || `${cableKey.length_mm || 0}mm`,
+
+                // 缩略图接口参数：使用 part_number
+                thumbnailParam: cable.part_number || cableKey.part_number || ''
+            };
+        }
+
+        // ==========================================
+        // 异步加载图片函数（支持分批加载）
+        // ==========================================
+        function loadThumbnailImage(partNumber, container, isModal = false) {
+            if (!partNumber) {
+                // 如果没有partNumber，使用默认图片
+                setDefaultImage(container, isModal);
+                return;
+            }
+
+            // 检查缓存
+            if (imageCache[partNumber]) {
+                setImageFromCache(partNumber, container, isModal);
+                return;
+            }
+
+            // 显示加载动画
+            if (!isModal) {
+                const $container = $(container);
+                if (!$container.find('.loading-spinner').length) {
+                    $container.addClass('loading').html('<div class="loading-spinner"></div>');
+                }
+            } else {
+                $('#modalSpinner').show();
+                $('#modalImg').removeClass('loaded');
+            }
+
+            // 调用API获取缩略图
+            $.ajax({
+                url: `/Home/GetThumbnail?part_number=${encodeURIComponent(partNumber)}`,
+                type: 'GET',
+                timeout: 10000, // 10秒超时
+                success: function(res) {
+                    if (res.code == 200) {
+                        try {
+                            var data = $.parseJSON(res.data);
+
+                            // 将base64数据存入缓存
+                            const imageSrc = `data:image/jpeg;base64,${data.thumbnail_base64}`;
+                            imageCache[partNumber] = imageSrc;
+
+                            // 创建图片对象预加载
+                            const img = new Image();
+                            img.onload = function() {
+                                setImageToContainer(img.src, container, isModal);
+                            };
+                            img.onerror = function() {
+                                // 如果图片加载失败，使用默认图片
+                                setDefaultImage(container, isModal);
+                            };
+                            img.src = imageSrc;
+                        } catch (e) {
+                            console.warn(`解析缩略图数据失败 (${partNumber}):`, e);
+                            setDefaultImage(container, isModal);
+                        }
+                    } else {
+                        console.warn(`API返回错误代码: ${res.code} (${partNumber})`);
+                        setDefaultImage(container, isModal);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.warn(`加载缩略图失败 (${partNumber}):`, error);
+                    setDefaultImage(container, isModal);
+                }
+            });
+        }
+
+        // 设置缓存中的图片到容器
+        function setImageFromCache(partNumber, container, isModal) {
+            const imgSrc = imageCache[partNumber];
+            const img = new Image();
+            img.onload = function() {
+                setImageToContainer(img.src, container, isModal);
+            };
+            img.onerror = function() {
+                setDefaultImage(container, isModal);
+            };
+            img.src = imgSrc;
+        }
+
+        // 设置图片到容器
+        function setImageToContainer(imgSrc, container, isModal) {
+            if (!isModal) {
+                const $container = $(container);
+                $container.removeClass('loading');
+                $container.html(`<img src="${imgSrc}" alt="图纸缩略图" class="loaded" style="width:100%; height:100%; object-fit:cover;">`);
+            } else {
+                const $img = $('#modalImg');
+                $img.attr('src', imgSrc).addClass('loaded');
+                $('#modalSpinner').hide();
+            }
+        }
+
+        // 设置默认图片（加载失败时使用）
+        function setDefaultImage(container, isModal) {
+            const defaultImgSrc = 'https://via.placeholder.com/400x300/cccccc/ffffff?text=No+Image';
+            if (!isModal) {
+                const $container = $(container);
+                $container.removeClass('loading');
+                $container.html(`<img src="${defaultImgSrc}" alt="默认图片" class="loaded" style="width:100%; height:100%; object-fit:cover;">`);
+            } else {
+                const $img = $('#modalImg');
+                $img.attr('src', defaultImgSrc).addClass('loaded');
+                $('#modalSpinner').hide();
+            }
+        }
+
+        // ==========================================
+        // 分批加载图片函数
+        // ==========================================
+        function batchLoadImages(items, batchSize = BATCH_SIZE, interval = BATCH_INTERVAL) {
+            if (!items || items.length === 0) return;
+
+            currentBatchIndex = 0;
+
+            // 创建占位符
+            items.forEach(item => {
+                const imgContainer = document.getElementById(`img-container-${item.id}`);
+                if (imgContainer) {
+                    const $container = $(imgContainer);
+                    if (!$container.find('.loading-spinner').length) {
+                        $container.html('<div class="loading-spinner"></div>');
+                    }
+                }
+            });
+
+            // 开始分批加载
+            function loadNextBatch() {
+                const startIdx = currentBatchIndex;
+                const endIdx = Math.min(currentBatchIndex + batchSize, items.length);
+                const batchItems = items.slice(startIdx, endIdx);
+
+                console.log(`正在加载批次 ${currentBatchIndex/batchSize + 1}: 项目 ${startIdx+1} - ${endIdx}`);
+
+                batchItems.forEach((item, indexInBatch) => {
+                    // 添加随机延迟，避免同时发起太多请求
+                    const delay = Math.random() * 200;
+
+                    setTimeout(() => {
+                        const imgContainer = document.getElementById(`img-container-${item.id}`);
+                        if (imgContainer) {
+                            loadThumbnailImage(item.thumbnailParam, imgContainer);
+                        }
+                    }, delay);
+                });
+
+                currentBatchIndex += batchSize;
+
+                // 如果还有更多项目，安排下一批
+                if (currentBatchIndex < items.length) {
+                    setTimeout(loadNextBatch, interval);
+                } else {
+                    console.log('所有图片加载完成');
+                }
+            }
+
+            // 延迟开始加载，让UI先渲染
+            setTimeout(loadNextBatch, 100);
+        }
+
+        // 初始化数据加载
+        function initData() {
+            // 初始状态：显示等待提示，不显示数据
+            $('#resultsGrid').html('<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-sub);"><p>请在右侧输入关键词（如：HDMI, USB, 红色）开始搜索...</p></div>');
+            $('#resultCount').text('等待搜索');
+
+            // 读取 data.json
+            $.getJSON('js/DrawingAI.cable_assembly_processes.json', function(data) {
+                // 数据加载成功
+                globalDatabase = data.map(normalizeData);
+                console.log(`数据加载完成，共 ${globalDatabase.length} 条记录`);
+
+            }).fail(function() {
+                console.error("无法加载 data.json，请确保文件存在且通过 HTTP 服务器访问。");
+                $('#resultsGrid').html('<div style="text-align:center; padding:20px; color:red;">加载数据失败！请检查 data.json 文件是否存在。</div>');
+            });
+        }
+
+        // ==========================================
+        // 页面交互逻辑
+        // ==========================================
+        const $chatHistory = $('#chatHistory');
+        const $resultsGrid = $('#resultsGrid');
+        const $userInput = $('#userInput');
+        const $resultCount = $('#resultCount');
+        const $modal = $('#detailModal');
+        const $aiSidebar = $('#aiSidebar');
+        const $toggleBtn = $('#sidebarToggle');
+        const $toggleText = $('#toggleText');
+        const $toggleIcon = $('#toggleIcon');
+
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        function generateScore() { return (Math.random() * (99 - 70) + 70).toFixed(1); }
+
+        // 1. 侧边栏切换
+        $toggleBtn.on('click', function() {
+            $aiSidebar.toggleClass('hidden');
+            const isHidden = $aiSidebar.hasClass('hidden');
+            if (isHidden) {
+                $toggleText.text("显示 AI 助手");
+                $toggleIcon.css("transform", "rotate(180deg)");
+            } else {
+                $toggleText.text("隐藏 AI 助手");
+                $toggleIcon.css("transform", "rotate(0deg)");
+            }
+        });
+
+        // 2. 输入框监听
+        $userInput.on('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+        $('.send-btn').on('click', sendMessage);
+
+        // 3. 模态框
+        $modal.on('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+        $('.close-btn').on('click', function() { closeModal(); });
+
+        function closeModal() {
+            $modal.animate({ opacity: 0 }, 200, function() { $(this).css('display', 'none'); });
+        }
+
+        // 4. 消息与搜索逻辑
+        async function sendMessage() {
+            const text = $userInput.val().trim();
+            if (!text) return;
+
+            appendMessage(text, 'user');
+            $userInput.val('');
+            const originalPlaceholder = $userInput.prop('placeholder');
+            $userInput.prop({ placeholder: "AI 正在思考...", disabled: true });
+
+            try {
+                const $analysisLog = appendAnalysisLog();
+                await sleep(600);
+                addAnalysisStep($analysisLog, `正在解析自然语言意图...`);
+                await sleep(500);
+                addAnalysisStep($analysisLog, `> 识别意图类型: 图纸检索`);
+
+                await sleep(400);
+                const keywords = extractKeywords(text);
+                addAnalysisStep($analysisLog, `> 提取关键词: [${keywords.join(', ')}]`);
+
+                await sleep(600);
+                addAnalysisStep($analysisLog, `> 正在检索向量数据库`);
+                await sleep(800);
+
+                addAnalysisStep($analysisLog, `> 完成语义相关性排序`);
+
+                const results = performSearch(keywords);
+                if (results.length === 0) {
+                     appendMessage(`我在库中没有找到完全匹配的图纸，根据您的描述，为您生成了相关推荐。`, 'ai');
+                } else {
+                    appendMessage(`根据您的分析，我为您找到了 ${results.length} 张相关图纸。`, 'ai');
+                }
+                renderResults(results);
+
+            } catch (error) {
+                console.error(error);
+                appendMessage("分析过程中出现错误，请重试。", 'ai');
+            } finally {
+                $userInput.prop({ placeholder: originalPlaceholder, disabled: true }).prop('disabled', false).focus();
+            }
+        }
+
+        function extractKeywords(text) {
+            const raw = text.replace(/[，。！？、\s]/g, ' ').split(' ').filter(w => w.length > 0);
+            return raw.slice(0, 4);
+        }
+
+        function appendAnalysisLog() {
+            const $div = $('<div>', { class: 'analysis-log' });
+            const $title = $('<span>', { class: 'analysis-title', text: 'SYSTEM ANALYSIS LOG' });
+            $div.append($title);
+            $chatHistory.append($div);
+            scrollToBottom();
+            return $div;
+        }
+
+        function addAnalysisStep($logElement, text) {
+            const $step = $('<div>', { class: 'analysis-step', text: text });
+            $logElement.append($step);
+            scrollToBottom();
+        }
+
+        function appendMessage(text, type) {
+            const $msg = $('<div>', { class: `message ${type}`, text: text });
+            $chatHistory.append($msg);
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            $chatHistory.scrollTop($chatHistory[0].scrollHeight);
+        }
+
+        // 修改后的搜索逻辑：针对归一化后的数据进行搜索
+        function performSearch(keywords) {
+            if (keywords.length === 0) return globalDatabase.slice(0, 3);
+
+            let results = globalDatabase.filter(item => {
+                // 搜索范围：标题、分类、标签 (已经归一化到 item 属性中)
+                const content = (item.title + item.category + item.tags.join(' ') + item.desc).toLowerCase();
+                return keywords.some(k => content.includes(k.toLowerCase()));
+            });
+
+            if (results.length === 0) {
+                return globalDatabase.sort(() => 0.5 - Math.random()).slice(0, 3);
+            }
+            return results;
+        }
+
+        // 渲染逻辑：显示归一化后的数据，并使用分批加载图片
+        function renderResults(data) {
+            $resultCount.text(`共找到 ${data.length} 张图纸`);
+            $resultsGrid.empty();
+
+            if (data.length === 0) {
+                $resultsGrid.html('<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-sub);"><p>未找到相关图纸，请尝试其他关键词。</p></div>');
+                return;
+            }
+
+            let html = '';
+            data.forEach((item, index) => {
+                const score = generateScore();
+                // 为每个卡片生成唯一的容器ID
+                const imgContainerId = `img-container-${item.id}`;
+
+                html += `
+                    <div class="card" data-id="${item.id}">
+                        <div class="card-img" id="${imgContainerId}">
+                            <!-- 这里会被分批加载的图片替换 -->
+                        </div>
+                        <span class="card-type">${item.category}</span>
+                        <div class="card-body">
+                            <div class="card-title">${item.title}</div>
+                            <div class="card-meta">ID: ${item.id} | ${item.dims}</div>
+                            <div class="match-container">
+                                <div class="match-label">
+                                    <span>AI 匹配度</span>
+                                    <span class="match-score">${score}%</span>
+                                </div>
+                                <div class="progress-bg">
+                                    <div class="progress-fill" style="width: ${score}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            $resultsGrid.html(html);
+
+            // 使用分批加载图片
+            batchLoadImages(data);
+        }
+
+        // 事件委托：卡片点击
+        $resultsGrid.on('click', '.card', function() {
+            const id = $(this).data('id');
+            // 在归一化数据中查找，同时获取原始数据
+            const item = globalDatabase.find(i => i.id === id);
+            if (item) {
+                openModal(item);
+            }
+        });
+
+        // 打开模态框：支持跳转到新页面
+        function openModal(item) {
+            // 设置模态框内容（除图片外）
+            $('#modalTitle').text(item.title);
+            $('#assembly_type').text(item.raw.cable_assembly.assembly_type);
+            $('#part_number_no').text(item.raw.cable_assembly.part_number);
+            $('#modalCategory').text(item.category);
+            $('#modalDims').text(item.dims);
+            $('#modalDesc').text(item.desc);
+
+            // 渲染标签
+            $('#modalTags').html(item.tags.map(tag => `<span class="tag">${tag}</span>`).join(''));
+
+            // 异步加载模态框图片
+            $('#modalSpinner').show();
+            $('#modalImg').removeClass('loaded');
+            loadThumbnailImage(item.thumbnailParam, null, true);
+
+            $modal.css({ display: 'flex', opacity: 0 }).animate({ opacity: 1 }, 200);
+
+            // 绑定"预览3D模型"按钮（跳转逻辑）
+            // 先解绑之前可能存在的事件，防止重复绑定
+            $('.modal-footer .action-btn.preview').off('click').on('click', function() {
+                // 跳转到新页面并带上 ID
+                window.open('preview.html?id='+ item.id +'', '_blank');
+            });
+        }
+
+        // 页面加载完成后，启动数据加载
+        $(document).ready(function() {
+            initData();
+        });
+    </script>
+
+</body>
+</html>

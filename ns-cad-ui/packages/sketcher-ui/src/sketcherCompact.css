@@ -1,0 +1,99 @@
+# Root layout and side panel
+# Keep canvas slightly larger than side panel text
+
+/* Root sketcher layout, fill full viewport provided by router content */
+/* Root sketcher layout, fill viewport and keep slight horizontal padding without vertical scroll */
+#sketcher-layout {
+    font-size: 11px;
+    padding: 0 2px;
+    box-sizing: border-box;
+}
+
+#sketcher-side-panel,
+#sketcher-main-content {
+    border-radius: 4px;
+}
+
+#sketcher-side-panel {
+    font-size: 12px;
+    height: 100%;
+    min-height: 0;
+}
+
+#sketcher-side-panel .ant-tabs-tab {
+    padding: 5px 8px;
+}
+
+#sketcher-side-panel .ant-card-head {
+    padding: 8px 10px;
+    min-height: 22px;
+}
+
+#sketcher-side-panel .ant-card-body {
+    padding: 2px 4px;
+}
+
+#sketcher-side-panel .ant-table-thead > tr > th,
+#sketcher-side-panel .ant-table-tbody > tr > td {
+    padding: 6px 3px;
+    line-height: 1.05;
+}
+
+.ant-table-cell {
+    font-size: 12px;
+}
+
+#sketcher-side-panel .ant-typography,
+#sketcher-side-panel .ant-typography p {
+    margin-bottom: 5px;
+}
+
+.sketcher-prop-value{
+    width: 100%;
+    padding: 5px;
+    border: 1px solid #d9d9d9;
+    border-radius: 6px;
+}
+
+.sketcher-prop-row{
+    margin-bottom: 15px;
+}
+
+#sketcher-side-panel textarea {
+    font-size: 12px;
+    padding: 3px 5px;
+    min-height: 350px;
+}
+
+#sketcher-side-panel .ant-input,
+#sketcher-side-panel .ant-input-n
+{
+    font-size: 12px;
+    padding: 5px;
+    margin-top: 4px;
+}
+
+#sketcher-layout .ant-btn-sm {
+    padding: 12px;
+    font-size: 12px;
+    height: 32px;
+}
+
+#sketcher-main-content .ant-card-head {
+    padding: 3px 8px;
+    min-height: 36px;
+}
+
+#sketcher-main-content .ant-card-body {
+    padding: 4px 6px;
+}
+
+#sketcher-main-content {
+    min-height: 0;
+}
+
+#sketcher-canvas-col,
+#sketcher-canvas-card,
+#sketcher-canvas-container {
+    min-height: 0;
+}

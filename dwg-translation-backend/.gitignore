@@ -1,0 +1,26 @@
+# Python bytecode / cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+.env/
+
+# IDE/editor
+.idea/
+.vscode/
+
+# Test / coverage
+.pytest_cache/
+.coverage*
+
+# OS
+.DS_Store
+
+# DWG artifacts
+*_translated.dwg
+
+sample/
+ODAFileConverter_QT6_lnxX64_8.3dll_26.9.deb
+
+logs/

@@ -1,0 +1,40 @@
+# Node / pnpm / workspace
+**/node_modules/
+pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build outputs
+dist/
+build/
+.vite/
+
+# Editor / IDE
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs / temp
+logs/
+*.log
+tmp/
+temp/
+
+# Local environment / secrets
+# .env
+# .env.local
+# .env.*.local
+
+# Misc
+coverage/
+*.tgz
+

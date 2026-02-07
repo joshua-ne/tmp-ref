@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图纸详情与BOM管理 - CAD系统</title>
+    <!-- jQuery -->
+    <script src="~/lib/jquery/dist/jquery.js"></script>
+    <!-- 引入 LayUI -->
+    <script src="~/js/layui/layui.js"></script>
+    <link href="~/js/layui/css/layui.css" rel="stylesheet" />
+
+
+
+    <style>
+        /* 复用主页面样式变量 */
+        :root {
+            --primary-color: #2563eb;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-sub: #6b7280;
+            --border-color: #e5e7eb;
+            --header-height: 60px;
+            --ai-bubble-bg: #eff6ff;
+            --user-bubble-bg: #dbeafe;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        header {
+            height: var(--header-height);
+            background-color: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 24px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            z-index: 10;
+        }
+
+        .page-title {
+            font-weight: 600;
+            font-size: 18px;
+            color: var(--text-main);
+        }
+
+        /* Main Layout */
+        main {
+            flex: 1;
+            display: flex;
+            padding: 20px;
+            gap: 20px;
+            height: calc(100vh - var(--header-height));
+            overflow: hidden;
+        }
+
+        /* Left Panel (Tab切换容器) */
+        .left-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            background: var(--card-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        /* 左侧TAB标题样式 */
+        .left-tabs {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+            .left-tabs .layui-tab {
+                margin: 0;
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                height: 100%;
+            }
+
+            .left-tabs .layui-tab-title {
+                background: var(--card-bg);
+                border-bottom: 1px solid var(--border-color);
+                padding: 0 15px;
+                margin-bottom: 0;
+                flex-shrink: 0;
+            }
+
+                .left-tabs .layui-tab-title li {
+                    height: 44px;
+                    line-height: 44px;
+                    font-size: 15px;
+                    color: var(--text-sub);
+                    border-right: 1px solid var(--border-color);
+                }
+
+                    .left-tabs .layui-tab-title li:last-child {
+                        border-right: none;
+                    }
+
+                /* 移除关闭按钮 */
+                .left-tabs .layui-tab-title .layui-unselect {
+                    display: none;
+                }
+
+            /* TAB内容区域 - 修复的关键 */
+            .left-tabs .layui-tab-content {
+                padding: 0;
+                flex: 1;
+                overflow: hidden;
+                position: relative;
+            }
+
+        /* 修复LayUI默认样式 */
+        .layui-tab-content .layui-tab-item {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: auto;
+        }
+
+        /* 画布容器 */
+        .cad-viewer {
+            background: #1e1e1e;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .viewer-toolbar {
+            height: 36px;
+            background: #2d2d2d;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            gap: 10px;
+            border-bottom: 1px solid #3e3e3e;
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        .zoom-info {
+            margin-left: auto;
+            color: #666;
+            font-size: 12px;
+        }
+
+        #cadCanvas {
+            flex: 1;
+            width: 100%;
+            cursor: grab;
+            display: block;
+        }
+
+            #cadCanvas:active {
+                cursor: grabbing;
+            }
+
+        /* 产品信息容器 */
+        .product-info-container {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 产品信息TAB */
+        .product-info-tabs {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+            .product-info-tabs .layui-tab {
+                margin: 0;
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                height: 100%;
+            }
+
+            .product-info-tabs .layui-tab-title {
+                background: var(--card-bg);
+                border-bottom: 1px solid var(--border-color);
+                padding: 0 15px;
+                margin-bottom: 0;
+                flex-shrink: 0;
+            }
+
+                .product-info-tabs .layui-tab-title li {
+                    font-size: 14px;
+                    color: var(--text-sub);
+                }
+
+                    .product-info-tabs .layui-tab-title li.layui-this {
+                        color: var(--primary-color);
+                    }
+
+            /* 产品信息内容区域 */
+            .product-info-tabs .layui-tab-content {
+                flex: 1;
+                padding: 0;
+                overflow: hidden;
+            }
+
+        /* BOM表格容器 */
+        .bom-table-container {
+            padding: 15px;
+            height: 100%;
+            overflow: auto;
+        }
+
+        .layui-table th, .layui-table td {
+            color: var(--text-main);
+        }
+
+        /* 参数和历史内容 */
+        .param-container,
+        .history-container {
+            padding: 15px;
+            height: 100%;
+            overflow: auto;
+        }
+
+        /* Right Panel (AI Sidebar) */
+        .ai-sidebar {
+            width: 400px;
+            background-color: var(--card-bg);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.02);
+            transition: width 0.3s ease;
+        }
+
+        .chat-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #10b981;
+            border-radius: 50%;
+        }
+
+        .chat-history {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background-color: #fafafa;
+        }
+
+        .message {
+            max-width: 100%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.5;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+            word-wrap: break-word;
+        }
+
+        @@keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            background-color: var(--ai-bubble-bg);
+            color: var(--text-main);
+            border-bottom-left-radius: 2px;
+            border: 1px solid #dbeafe;
+            display: block;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background-color: var(--primary-color);
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+
+        /* 产品卡片样式 */
+        .product-card {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .p-card-header {
+            display: flex;
+            gap: 12px;
+        }
+
+        .p-card-thumb {
+            width: 80px;
+            height: 80px;
+            border-radius: 6px;
+            object-fit: cover;
+            border: 1px solid #e5e7eb;
+        }
+
+        .p-card-info {
+            flex: 1;
+        }
+
+        .p-title {
+            font-weight: 700;
+            font-size: 15px;
+            color: var(--text-main);
+            margin-bottom: 4px;
+        }
+
+        .p-row {
+            font-size: 13px;
+            color: var(--text-sub);
+            margin-bottom: 2px;
+        }
+
+            .p-row span {
+                font-weight: 500;
+                color: var(--text-main);
+                margin-left: 5px;
+            }
+
+        .p-tags {
+            display: flex;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .p-tag {
+            font-size: 11px;
+            padding: 2px 6px;
+            background: #e5e7eb;
+            border-radius: 4px;
+            color: #4b5563;
+        }
+
+        .chat-input-area {
+            padding: 20px;
+            border-top: 1px solid var(--border-color);
+            background-color: var(--card-bg);
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            gap: 10px;
+        }
+
+        textarea {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            resize: none;
+            height: 50px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+            textarea:focus {
+                border-color: var(--primary-color);
+            }
+
+        button.send-btn {
+            width: 50px;
+            height: 50px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+
+            button.send-btn:hover {
+                background-color: var(--primary-hover);
+            }
+
+        .pd-body {
+            width: 100%;
+            padding: 20px;
+            font-size: 12px !important;
+            overflow: auto;
+        }
+
+            .pd-body h4 {
+                color: #2c3e50;
+                font-size: 18px;
+                border-bottom: 2px solid #3498db;
+                padding-bottom: 0.5rem;
+            }
+
+        .section {
+            background-color: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .pd-body .title {
+            line-height: 20px;
+            font-size: 16px;
+            color: #333;
+            margin-top: 15px;
+        }
+
+        .pd-body .description {
+            line-height: 20px;
+            font-size: 12px;
+            color: #666;
+            margin-top: 15px;
+        }
+
+        .pd-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        .pd-body th {
+            background: #3498db;
+            color: white;
+            padding: 15px;
+            text-align: left
+        }
+
+        .pd-body td {
+            padding: 8px;
+            border-bottom: 1px solid #ddd;
+            vertical-align: top
+        }
+
+            .pd-body td .badge {
+                padding: 2px;
+                margin-right: 6px;
+                border-radius: 4px;
+                font-size: 12px;
+                color: rgba(6, 95, 70, 1);
+                background-color: rgba(209, 250, 229, 1);
+            }
+
+        label {
+            margin-bottom: 0 !important;
+        }
+
+        .layui-form-label {
+            width: 100px !important;
+            padding: 9px 10px !important;
+        }
+
+        .layui-tabs {
+            width: 100%;
+        }
+
+        .l-h26 {
+            line-height: 26px !important;
+        }
+
+        .l-h38 {
+            line-height: 38px !important;
+        }
+
+        .text-p20 {
+            padding: 20px;
+        }
+
+        .text-b1 {
+            border: 1px solid #ddd;
+        }
+
+        .nav-tabs .nav-item.show .nav-link, .nav-tabs .nav-link.active {
+            color: #3498db !important;
+        }
+
+        .basic-info {
+            width: 100%;
+            display: flex;
+        }
+
+        .info-img {
+            width: -webkit-fill-available;
+            align-content: center;
+            text-align: center;
+        }
+
+            .info-img img {
+                width: 80% !important;
+            }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="page-title">图纸详情预览</div>
+    </header>
+
+    <main>
+        <!-- 左侧：Tab切换面板 -->
+        <div class="left-panel">
+            <!-- 主Tab：画布和产品信息 -->
+            <div class="left-tabs">
+                <div class="layui-tab layui-tab-brief" lay-filter="mainTab">
+                    <ul class="layui-tab-title">
+                        <li class="layui-this">图纸预览</li>
+                        <li>产品信息</li>
+                    </ul>
+                    <div class="layui-tab-content">
+                        <!-- 图纸预览面板 -->
+                        <div class="layui-tab-item layui-show">
+                            <div class="cad-viewer">
+                                <div class="viewer-toolbar">
+                                    <span class="zoom-info" id="zoomDisplay">100%</span>
+                                </div>
+                                <canvas id="cadCanvas"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 产品信息面板 -->
+                        <div class="layui-tab-item">
+                            <div class="product-info-container pd-body">
+                                <div class="section">
+                                    <h4 id="part_number"></h4>
+                                    <div id="description" class="description"></div>
+                                    <div class="basic-info">
+                                        <table>
+                                            <tr><td style="width: 152px;">物料编号</td><td><span id="part_number_no"></span></td></tr>
+                                            <tr><td>类别</td><td><span id="category"></span></td></tr>
+                                            <tr><td>昵称</td><td><span id="nickname"></span></td></tr>
+                                            <tr><td>组装类型</td><td><span id="assembly_type"></span></td></tr>
+                                            <tr><td>合规标准</td><td><p id="compliance_standards"></p></td></tr>
+                                            <tr><td>线缆的应用场景</td><td><span id="application"></span></td></tr>
+                                            <tr><td>固件版本</td><td><span id="firmware_version"></span></td></tr>
+                                        </table>
+                                        <div id="thumbnail" class="info-img">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="mb-3">
+                                                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                                                <polyline points="14 2 14 8 20 8"></polyline>
+                                                <path d="M8 13h2"></path>
+                                                <path d="M8 17h2"></path>
+                                                <path d="M14 13h2"></path>
+                                                <path d="M14 17h2"></path>
+                                            </svg>
+                                        </div>
+                                    </div>
+                                    <div id="routing_isShow" class="layui-form-pane">
+                                        <div class="layui-form-item layui-form-text">
+                                            <label class="layui-form-label" style="width:100% !important;">工艺约束</label>
+                                            <div class="layui-input-block">
+                                                <div id="routing_requirements" class="text-b1 text-p20 l-h26">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="section">
+                                    <div class="layui-collapse" lay-filter="filter-collapse">
+                                        <div class="layui-colla-item">
+                                            <div class="layui-colla-title">连接器</div>
+                                            <div id="connectorLibrary" class="layui-colla-content">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="section">
+                                    <div class="layui-collapse" lay-filter="filter-collapse">
+                                        <div class="layui-colla-item">
+                                            <div class="layui-colla-title">线缆结构</div>
+                                            <div id="cableConstructionLibrary" class="layui-colla-content">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="section">
+                                    <div class="layui-collapse" lay-filter="filter-collapse">
+                                        <div class="layui-colla-item">
+                                            <div class="layui-colla-title">PCB板信息</div>
+                                            <div id="pcbaLibrary" class="layui-colla-content">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="section">
+                                    <div class="layui-collapse" lay-filter="filter-collapse">
+                                        <div class="layui-colla-item">
+                                            <div class="layui-colla-title">电缆分支</div>
+                                            <div id="legs_list" class="layui-colla-content">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="section">
+                                    <div class="layui-collapse" lay-filter="filter-collapse">
+                                        <div class="layui-colla-item">
+                                            <div class="layui-colla-title">物料清单 (BOM)</div>
+                                            <div class="layui-colla-content">
+                                                <div class="layui-tabs layui-tabs-card layui-panel layui-inline">
+                                                    <ul class="layui-tabs-header layui-bg-tint">
+                                                        <li class="layui-this">连接器部件</li>
+                                                        <li>线缆构造部件</li>
+                                                        <li>标签部件</li>
+                                                        <li>包装部件</li>
+                                                        <li>其他部件</li>
+                                                    </ul>
+                                                    <div class="layui-tabs-body">
+                                                        <div class="layui-tabs-item layui-show">
+                                                            <table class="layui-table" lay-size="sm">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th width="90px">BOM编号</th>
+                                                                        <th width="150px">料号</th>
+                                                                        <th>名称</th>
+                                                                        <th>供应商</th>
+                                                                        <th width="50px">数量</th>
+                                                                        <th width="50px">单位</th>
+                                                                        <th>描述</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody id="connector_parts_list">
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                        <div class="layui-tabs-item">
+                                                            <table class="layui-table" lay-size="sm">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th width="90px">BOM编号</th>
+                                                                        <th width="150px">料号</th>
+                                                                        <th>名称</th>
+                                                                        <th>供应商</th>
+                                                                        <th width="50px">数量</th>
+                                                                        <th width="50px">单位</th>
+                                                                        <th>描述</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody id="cable_construction_parts_list">
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                        <div class="layui-tabs-item">
+                                                            <table class="layui-table" lay-size="sm">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th width="90px">BOM编号</th>
+                                                                        <th width="150px">料号</th>
+                                                                        <th>名称</th>
+                                                                        <th>供应商</th>
+                                                                        <th width="50px">数量</th>
+                                                                        <th width="50px">单位</th>
+                                                                        <th>描述</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody id="label_parts_list">
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                        <div class="layui-tabs-item">
+                                                            <table class="layui-table" lay-size="sm">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th width="90px">BOM编号</th>
+                                                                        <th width="150px">料号</th>
+                                                                        <th>名称</th>
+                                                                        <th>供应商</th>
+                                                                        <th width="50px">数量</th>
+                                                                        <th width="50px">单位</th>
+                                                                        <th>描述</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody id="packaging_parts_list">
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                        <div class="layui-tabs-item">
+                                                            <table class="layui-table" lay-size="sm">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th width="90px">BOM编号</th>
+                                                                        <th width="150px">料号</th>
+                                                                        <th>名称</th>
+                                                                        <th>供应商</th>
+                                                                        <th width="50px">数量</th>
+                                                                        <th width="50px">单位</th>
+                                                                        <th>描述</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody id="other_parts_list">
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="section">
+                                    <div class="layui-collapse" lay-filter="filter-collapse">
+                                        <div class="layui-colla-item">
+                                            <div class="layui-colla-title">图纸信息</div>
+                                            <div class="layui-colla-content">
+                                                <table>
+                                                    <tr><td style="width: 152px;">图纸编号</td><td><span id="drawing_no"></span></td></tr>
+                                                    <tr><td>标题</td><td><span id="drawing_title"></span></td></tr>
+                                                    <tr><td>零件编号</td><td><span id="drawing_part_no"></span></td></tr>
+                                                    <tr><td>客户物料编号</td><td><span id="drawing_customer_pn"></span></td></tr>
+                                                    <tr><td>客户版本号</td><td><span id="drawing_customer_rev"></span></td></tr>
+                                                    <tr><td>图纸比例</td><td><span id="drawing_scale"></span></td></tr>
+                                                    <tr><td>图纸页码或总页码</td><td><span id="drawing_sheet"></span></td></tr>
+                                                    <tr><td>项目编号或客户图号</td><td><span id="drawing_project_no"></span></td></tr>
+                                                    <tr><td>固件/图纸/内部版本</td><td><span id="drawing_fw_version"></span></td></tr>
+                                                    <tr><td>公司名称</td><td><span id="drawing_company_name"></span></td></tr>
+                                                    <tr><td>绘制人</td><td><span id="drawing_drawn_by"></span></td></tr>
+                                                    <tr><td>审核人</td><td><span id="drawing_checked_by"></span></td></tr>
+                                                    <tr><td>批准人</td><td><span id="drawing_approved_by"></span></td></tr>
+                                                    <tr><td>绘图日期</td><td><span id="drawing_date_drawn"></span></td></tr>
+                                                    <tr><td>校对日期</td><td><span id="drawing_date_checked"></span></td></tr>
+                                                    <tr><td>批准日期</td><td><span id="drawing_date_approved"></span></td></tr>
+                                                    <tr><td>附加说明</td><td><span id="drawing_notes"></span></td></tr>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="section">
+                                    <div class="layui-collapse" lay-filter="filter-collapse">
+                                        <div class="layui-colla-item">
+                                            <div class="layui-colla-title">版本历史</div>
+                                            <div class="layui-colla-content">
+                                                <div id="revisionEntries" class="layui-timeline">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="section">
+                                    <div class="layui-collapse" lay-filter="filter-collapse">
+                                        <div class="layui-colla-item">
+                                            <div class="layui-colla-title">标识与包装</div>
+                                            <div id="identification-packaging" class="layui-colla-content">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="section">
+                                    <div class="layui-collapse" lay-filter="filter-collapse">
+                                        <div class="layui-colla-item">
+                                            <div class="layui-colla-title">合规性说明</div>
+                                            <div class="layui-colla-content">
+                                                <ul id="complianceNotes" style="line-height:25px;">
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：AI对话面板 -->
+        <section class="ai-sidebar" id="aiSidebar">
+            <div class="chat-header">
+                <div class="status-dot"></div>
+                AI 智能助手
+            </div>
+            <div class="chat-history" id="chatHistory">
+                <!-- 初始消息将由JS生成 -->
+            </div>
+            <div class="chat-input-area">
+                <div class="input-wrapper">
+                    <textarea id="userInput" placeholder="输入问题，例如：这个零件的材质是什么？"></textarea>
+                    <button class="send-btn">
+                        <svg style="width: 20px; height: 20px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        layui.use(function () {
+            var form = layui.form,
+                layer = layui.layer;
+                dropdown = layui.dropdown;
+                tabs = layui.tabs;
+                element = layui.element;
+        });
+
+        // 全局数据存储
+        let globalDatabase = [];
+        let element = null; // 存储 element 实例
+
+        // ==========================================
+        // 核心逻辑：数据归一化 (与主页面保持一致)
+        // ==========================================
+        function normalizeData(rawItem) {
+            const safeGet = (obj, key, def) => (obj && obj[key] !== undefined) ? obj[key] : def;
+            const meta = rawItem.metadata_extraction || {};
+            const drawing = rawItem.drawing_info || {};
+            const cable = rawItem.cable_assembly || {};
+            const cableKey = cable.cable_construction_library?.construction_key || {};
+
+            return {
+                id: rawItem._id,
+                raw: rawItem,
+
+                title: drawing.title || cable.nickname || "无标题图纸",
+                category: meta.category || "未分类",
+                model: cableKey.part_number || cable.part_number || "N/A",
+                type: meta.assembly_type || "标准件",
+
+                tags: [
+                    meta.application,
+                    meta.assembly_type,
+                    cableKey.application_type
+                ].filter(t => t),
+
+                desc: rawItem.extra_info?.description || drawing.title || "暂无描述",
+                dims: drawing.sheet || `${cableKey.length_mm || 0}mm`,
+                imgSeed: rawItem._id
+            };
+        }
+
+        // ==========================================
+        // 加载数据并渲染产品信息 (参照 common.js)
+        // ==========================================
+        function loadProductData(panelID, product) {
+            const baseInfo = product.cable_assembly || {};
+            const drawingInfo = baseInfo.drawing_info || {};
+
+            /*基础信息*/
+            $(panelID + ' #part_number').text(product.part_number != null ? product.part_number : '-');
+            $(panelID + ' #description').text(baseInfo.description != null ? baseInfo.description : '-');
+            $(panelID + ' #part_number_no').text(product.part_number != null ? product.part_number : '-');
+            $(panelID + ' #category').text(baseInfo.category != null ? baseInfo.category : '-');
+            $(panelID + ' #nickname').text(baseInfo.nickname != null ? baseInfo.nickname : '-');
+            $(panelID + ' #application').text(baseInfo.application != null ? baseInfo.application : '-');
+
+            // 组装类型处理
+            if (baseInfo.assembly_type != null) {
+                if (baseInfo.assembly_type == 'single_leg') {
+                    $(panelID + ' #assembly_type').text('single-leg (单分支结构)');
+                } else {
+                    $(panelID + ' #assembly_type').text('multi-leg (多分支结构)');
+                }
+            } else {
+                $(panelID + ' #assembly_type').text('-');
+            }
+
+            // 合规标准
+            $(panelID + ' #compliance_standards').html('');
+            if (baseInfo.compliance_standards && baseInfo.compliance_standards.length) {
+                for (var i = 0; i < baseInfo.compliance_standards.length; i++) {
+                    $(panelID + ' #compliance_standards').append('<span class="badge">' + baseInfo.compliance_standards[i] + '</span>');
+                }
+            }
+
+            $(panelID + ' #firmware_version').text(baseInfo.firmware_version != null ? baseInfo.firmware_version : '-');
+
+            // 工艺约束
+            $(panelID + ' #routing_requirements').html('');
+            var routingRequirements = baseInfo.routing_requirements;
+            if (routingRequirements != null) {
+                $(panelID + ' #routing_isShow').show();
+                if (routingRequirements.path_constraint != null) {
+                    $(panelID + ' #routing_requirements').append('<div class="customize-form-text"><label class="customize-form-label">走线通道要求 :</label><div class="customize-block l-h38">' + routingRequirements.path_constraint + '</div></div>');
+                }
+                if (routingRequirements.bend_radius_mm != null) {
+                    $(panelID + ' #routing_requirements').append('<div class="customize-form-text"><label class="customize-form-label">最小允许弯曲半径 :</label><div class="customize-block l-h38">' + routingRequirements.bend_radius_mm + '</div></div>');
+                }
+                if (routingRequirements.install_radius_mm != null) {
+                    $(panelID + ' #routing_requirements').append('<div class="customize-form-text"><label class="customize-form-label">推荐安装时的最小弯曲半径 :</label><div class="customize-block l-h38">' + routingRequirements.install_radius_mm + '</div></div>');
+                }
+                if (routingRequirements.min_spacing_mm != null) {
+                    $(panelID + ' #routing_requirements').append('<div class="customize-form-text"><label class="customize-form-label">与其他线缆/金属件的最小间距 :</label><div class="customize-block l-h38">' + routingRequirements.min_spacing_mm + '</div></div>');
+                }
+                if (routingRequirements.routing_notes != null) {
+                    $(panelID + ' #routing_requirements').append('<div class="customize-form-text"><label class="customize-form-label">布线说明 :</label><div class="customize-block l-h38">' + routingRequirements.routing_notes + '</div></div>');
+                }
+            } else {
+                $(panelID + ' #routing_isShow').hide();
+            }
+
+            /*连接器信息*/
+            var connectorLibrary = baseInfo.connector_library;
+            if (connectorLibrary != null) {
+                var html = '';
+                html += '<div class="layui-tabs layui-tabs-card connectorLibrary"><ul class="layui-tabs-header">';
+                $.each(connectorLibrary, function (key, value) {
+                    html += '<li>' + (value.nickname != null ? value.nickname : '-') + '</li>';
+                });
+                html += '</ul><div class="layui-tabs-body" style="padding: 16px;">';
+                $.each(connectorLibrary, function (key, value) {
+                    html += '<div class="layui-tabs-item layui-show">';
+                    html += `<div id="connector_description" class="description">` + (value.description || '') + `</div>
+                             <table>
+                                 <tr><td style="width: 152px;">类型</td><td>` + (value.connector_type || '-') + `</td></tr>
+                                 <tr><td>类别</td><td>` + (value.connector_category || '-') + `</td></tr>
+                                 <tr><td>安装位置</td><td>` + (value.usage_domain || '-') + `</td></tr>
+                                 <tr><td>使用领域</td><td>` + (value.usage_domain || '-') + `</td></tr>
+                                 <tr><td>性别</td><td>` + (value.gender || '-') + `</td></tr>
+                                 <tr><td>锁定机制</td><td>` + (value.locking_mechanism || '-') + `</td></tr>
+                             </table>`;
+                    html += '<div class="layui-tabs childTab"><ul class="layui-tabs-header">';
+
+                    if (value.metal_shell != null) {
+                        html += ' <li class="layui-this">金属壳体构件</li>';
+                    }
+                    if (value.internal_structural_parts != null) {
+                        html += ' <li>内部结构件</li>';
+                    }
+                    if (value.dust_cap != null) {
+                        html += ' <li>防尘盖结构</li>';
+                    }
+                    if (value.inner_mold != null) {
+                        html += ' <li>内模结构</li>';
+                    }
+                    if (value.outer_mold != null) {
+                        html += ' <li>外模结构</li>';
+                    }
+                    if (value.views != null) {
+                        html += ' <li>连接器视图</li>';
+                    }
+                    if (value.features != null) {
+                        html += ' <li>功能特性</li>';
+                    }
+
+                    html += '</ul>';
+                    html += '<div class="layui-tabs-body">';
+
+                    // 金属壳体构件
+                    if (value.metal_shell != null) {
+                        html += '<div class="layui-tabs-item layui-show">';
+                        for (var i = 0; i < value.metal_shell.length; i++) {
+                            if (i > 0) {
+                                html += '<hr class="layui-border-blue">';
+                            }
+                            if (value.metal_shell[i].part_number != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料编码 :</label><div class="layui-input-block l-h38">' + value.metal_shell[i].part_number + '</div></div>';
+                            }
+                            if (value.metal_shell[i].nickname != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料简称 :</label><div class="layui-input-block l-h38">' + value.metal_shell[i].nickname + '</div></div>';
+                            }
+                            if (value.metal_shell[i].position != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">金属壳位置 :</label><div class="layui-input-block l-h38">' + value.metal_shell[i].position + '</div></div>';
+                            }
+                            if (value.metal_shell[i].material != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">金属材 :</label><div class="layui-input-block l-h38">' + value.metal_shell[i].material + '</div></div>';
+                            }
+                            if (value.metal_shell[i].description != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料描述 :</label><div class="layui-input-block l-h38">' + value.metal_shell[i].description + '</div></div>';
+                            }
+                            if (value.metal_shell[i].plating != null) {
+                                html += '<div>';
+                                if (value.metal_shell[i].plating.base != null) {
+                                    html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">基材 :</label><div class="layui-input-block l-h38">' + value.metal_shell[i].plating.base + '</div></div>'
+                                }
+                                if (value.metal_shell[i].plating.gold_thickness != null) {
+                                    html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">镍层厚度 :</label><div class="layui-input-block l-h38">' + value.metal_shell[i].plating.gold_thickness + '</div></div>'
+                                }
+                                if (value.metal_shell[i].plating.nickel_thickness != null) {
+                                    html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">金层厚度 :</label><div class="layui-input-block l-h38">' + value.metal_shell[i].plating.nickel_thickness + '</div></div>'
+                                }
+                                html += '</div>';
+                            }
+                            if (value.metal_shell[i].supplier != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">供应商 :</label><div class="layui-input-block l-h38">' + value.metal_shell[i].supplier + '</p>';
+                            }
+                        }
+                        html += '</div>';
+                    }
+
+                    // 内部结构件
+                    if (value.internal_structural_parts != null) {
+                        html += '<div class="layui-tabs-item">';
+                        for (var i = 0; i < value.internal_structural_parts.length; i++) {
+                            if (i > 0) {
+                                html += '<hr class="layui-border-blue">';
+                            }
+                            if (value.internal_structural_parts[i].nickname != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料简称 :</label><div class="layui-input-block l-h38">' + value.internal_structural_parts[i].nickname + '</div></div>';
+                            }
+                            if (value.internal_structural_parts[i].part_number != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料编码 :</label><div class="layui-input-block l-h38">' + value.internal_structural_parts[i].part_number + '</div></div>';
+                            }
+                            if (value.internal_structural_parts[i].material != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">材料 :</label><div class="layui-input-block l-h38">' + value.internal_structural_parts[i].material + '</div></div>';
+                            }
+                            if (value.internal_structural_parts[i].quantity != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">数量 :</label><div class="layui-input-block l-h38">' + value.internal_structural_parts[i].quantity + '</div></div>';
+                            }
+                            if (value.internal_structural_parts[i].location != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">安装位置 :</label><div class="layui-input-block l-h38">' + value.internal_structural_parts[i].location + '</div></div>';
+                            }
+                            if (value.internal_structural_parts[i].mounting_type != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">安装方式 :</label><div class="layui-input-block l-h38">' + value.internal_structural_parts[i].mounting_type + '</div></div>';
+                            }
+                            if (value.internal_structural_parts[i].description != null) {
+                                html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料描述 :</label><div class="layui-input-block l-h38">' + value.internal_structural_parts[i].description + '</div></div>';
+                            }
+                        }
+                        html += '</div>';
+                    }
+
+                    // 防尘盖结构
+                    if (value.dust_cap != null) {
+                        html += '<div class="layui-tabs-item">';
+                        if (value.dust_cap.part_number != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料编码 :</label><div class="layui-input-block l-h38">' + value.dust_cap.part_number + '</div></div>';
+                        }
+                        if (value.dust_cap.color != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">颜色 :</label><div class="layui-input-block l-h38">' + value.dust_cap.color + '</div></div>';
+                        }
+                        if (value.dust_cap.material != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">材料 :</label><div class="layui-input-block l-h38">' + value.dust_cap.material + '</div></div>';
+                        }
+                        if (value.dust_cap.description != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料描述 :</label><div class="layui-input-block l-h38">' + value.dust_cap.description + '</div></div>';
+                        }
+                        html += '</div>';
+                    }
+
+                    // 内模结构
+                    if (value.inner_mold != null) {
+                        html += '<div class="layui-tabs-item">';
+                        if (value.inner_mold.molding_part_number != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料编码 :</label><div class="layui-input-block l-h38">' + value.inner_mold.molding_part_number + '</div></div>';
+                        }
+                        if (value.inner_mold.type != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">模具类型 :</label><div class="layui-input-block l-h38">' + value.inner_mold.type + '</div></div>';
+                        }
+                        if (value.inner_mold.color != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">颜色 :</label><div class="layui-input-block l-h38">' + value.inner_mold.color + '</div></div>';
+                        }
+                        if (value.inner_mold.has_strain_relief != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">是否具备应力释放结构 :</label><div class="layui-input-block l-h38">' + value.inner_mold.has_strain_relief + '</div></div>';
+                        }
+                        if (value.inner_mold.mold_material != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">使用材料 :</label><div class="layui-input-block l-h38">' + value.inner_mold.mold_material + '</div></div>';
+                        }
+                        if (value.inner_mold.mold_shape != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">外形描述 :</label><div class="layui-input-block l-h38">' + value.inner_mold.mold_shape + '</div></div>';
+                        }
+                        if (value.inner_mold.molding_process != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">注塑工艺 :</label><div class="layui-input-block l-h38">' + value.inner_mold.molding_process + '</div></div>';
+                        }
+                        html += '</div>';
+                    }
+
+                    // 外模结构
+                    if (value.outer_mold != null) {
+                        html += '<div class="layui-tabs-item">';
+                        if (value.outer_mold.molding_part_number != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">物料编码 :</label><div class="layui-input-block l-h38">' + value.outer_mold.molding_part_number + '</div></div>';
+                        }
+                        if (value.outer_mold.type != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">模具类型 :</label><div class="layui-input-block l-h38">' + value.outer_mold.type + '</div></div>';
+                        }
+                        if (value.outer_mold.color != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">颜色 :</label><div class="layui-input-block l-h38">' + value.outer_mold.color + '</div></div>';
+                        }
+                        if (value.outer_mold.has_strain_relief != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">是否具备应力释放结构 :</label><div class="layui-input-block l-h38">' + value.outer_mold.has_strain_relief + '</div></div>';
+                        }
+                        if (value.outer_mold.mold_material != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">使用材料 :</label><div class="layui-input-block l-h38">' + value.outer_mold.mold_material + '</div></div>';
+                        }
+                        if (value.outer_mold.mold_shape != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">外形描述 :</label><div class="layui-input-block l-h38">' + value.outer_mold.mold_shape + '</div></div>';
+                        }
+                        if (value.outer_mold.molding_process != null) {
+                            html += '<div class="layui-form-item" style="margin-bottom: 0;"><label class="layui-form-label">注塑工艺 :</label><div class="layui-input-block l-h38">' + value.outer_mold.molding_process + '</div></div>';
+                        }
+                        html += '</div>';
+                    }
+
+                    // 连接器视图
+                    if (value.views != null) {
+                        html += '<div class="layui-tabs-item l-h38">';
+                        for (var i = 0; i < value.views.length; i++) {
+                            html += '<p>' + value.views[i] + '</p>';
+                        }
+                        html += '</div>';
+                    }
+
+                    // 功能特性
+                    if (value.features != null) {
+                        html += '<div class="layui-tabs-item l-h38">';
+                        for (var i = 0; i < value.features.length; i++) {
+                            html += '<p>' + value.features[i] + '</p>';
+                        }
+                        html += '</div>';
+                    }
+
+                    html += '</div></div></div>';
+                });
+                html += '</div></div>';
+                $(panelID + ' #connectorLibrary').html(html);
+
+                tabs.render({
+                    elem: '.connectorLibrary',
+                    index: 0
+                });
+
+                tabs.render({
+                    elem: '.childTab',
+                    index: 0
+                });
+            }
+
+            /*线缆结构*/
+            var cableConstructionLibrary = baseInfo.cable_construction_library;
+            if (cableConstructionLibrary != null) {
+                var html = '';
+                html += '<div class="layui-tabs layui-tabs-card layui-panel layui-inline cableConstruction-layui-tabs"><ul class="layui-tabs-header layui-bg-tint">';
+                $.each(cableConstructionLibrary, function (key, value) {
+                    html += '<li>' + (value.part_number != null ? value.part_number : '-') + '</li>';
+                });
+                html += '</ul><div class="layui-tabs-body">';
+                $.each(cableConstructionLibrary, function (key, value) {
+                    html += '<div class="layui-tabs-item">';
+
+                    html += '<table><tr><td style="width: 152px;">线缆的应用类型</td><td>' + (value.application_type || '-') + '</td></tr>';
+                    html += '<tr><td>导体材料类型</td><td>' + (value.conductor_type || '-') + '</td></tr><tr><td>内部结构方式</td><td>' + (value.structure_type || '-') + '</td></tr>';
+                    html += '<tr><td>外部物理结构形态</td><td>' + (value.cable_form_factor || '-') + '</td></tr><tr><td>护套材料</td><td>' + (value.jacket_material || '-') + '</td></tr>';
+                    html += '<tr><td>导体总数量</td><td>' + (value.conductor_count || '-') + '</td></tr><tr><td>差分对数量</td><td>' + (value.pair_count || '-') + '</td></tr>';
+                    html += '</table>';
+
+                    if (value.performance != null) {
+                        html += '<div class="layui-form-pane"><div class="layui-form-item layui-form-text"><label class="layui-form-label" style="width:100% !important;">线缆性能指标</label>';
+                        html += '<div class="layui-input-block"><div class="text-b1 text-p20 l-h26">';
+                        if (value.performance.max_data_rate_Gbps != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">最大数据速率（Gbps） :</label><div class="customize-block l-h38">' + value.performance.max_data_rate_Gbps + '</div></div>';
+                        }
+                        if (value.performance.insertion_loss_dB != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">插入损耗 :</label><div class="customize-block l-h38">' + value.performance.insertion_loss_dB + '</div></div>';
+                        }
+                        if (value.performance.return_loss_dB != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">回波损耗 :</label><div class="customize-block l-h38">' + value.performance.return_loss_dB + '</div></div>';
+                        }
+                        if (value.performance.impedance_ohm != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">线缆特性阻抗 :</label><div class="customize-block l-h38">' + value.performance.impedance_ohm + '</div></div>';
+                        }
+                        if (value.performance.delay_skew_ps_per_m != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">时延偏差 :</label><div class="customize-block l-h38">' + value.performance.delay_skew_ps_per_m + '</div></div>';
+                        }
+                        if (value.performance.max_frequency_GHz != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">支持的最大频率 :</label><div class="customize-block l-h38">' + value.performance.max_frequency_GHz + '</div></div>';
+                        }
+                        if (value.performance.current_capacity_A != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">最大电流容量 :</label><div class="customize-block l-h38">' + value.performance.current_capacity_A + '</div></div>';
+                        }
+                        if (value.performance.notes != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">性能说明 :</label><div class="customize-block l-h38">' + value.performance.notes + '</div></div>';
+                        }
+                        html += '</div></div></div></div>';
+                    }
+
+                    // 屏蔽结构
+                    if (value.shielding != null) {
+                        html += '<div class="layui-form-pane"><div class="layui-form-item layui-form-text"><label class="layui-form-label" style="width:100% !important;">标准屏蔽结构</label>';
+                        html += '<div class="layui-input-block"><div class="text-b1 text-p20 l-h26">';
+                        if (value.shielding.custom_termination != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">每对信号对的屏蔽层结构 :</label><div class="customize-block l-h38">' + value.shielding.custom_termination + '</div></div>';
+                        }
+                        if (value.shielding.emi_reinforcement != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">整条线缆的屏蔽层结构 :</label><div class="customize-block l-h38">' + value.shielding.emi_reinforcement + '</div></div>';
+                        }
+                        if (value.shielding.overall != null && value.shielding.overall.length > 0) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">屏蔽的接地方式 :</label><div class="customize-block l-h38">';
+                            for (var i = 0; i < value.shielding.overall.length; i++) {
+                                if (value.shielding.overall[i].layer_type != null) {
+                                    html += '<p><span>屏蔽层类型：</span>' + value.shielding.overall[i].layer_type + '</p>';
+                                }
+                                if (value.shielding.overall[i].coverage_percent != null) {
+                                    html += '<p><span>覆盖率（百分比）：</span>' + value.shielding.overall[i].coverage_percent + '</p>';
+                                }
+                                if (value.shielding.overall[i].material != null) {
+                                    html += '<p><span>材料信息：</span>' + value.shielding.overall[i].material + '</p>';
+                                }
+                                if (value.shielding.overall[i].material_part_number != null) {
+                                    html += '<p><span>BOM 中对应物料编号：</span>' + value.shielding.overall[i].material_part_number + '</p>';
+                                }
+                                if (value.shielding.overall[i].position != null) {
+                                    html += '<p><span>该层在屏蔽结构中的堆叠顺序：</span>' + value.shielding.overall[i].position + '</p>';
+                                }
+                                if (value.shielding.overall[i].notes != null) {
+                                    html += '<p><span>工艺或功能备注：</span>' + value.shielding.overall[i].notes + '</p>';
+                                }
+                            }
+                            html += '</div></div>';
+                        }
+                        if (value.shielding.perPair != null && value.shielding.perPair.length > 0) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">屏蔽的接地方式 :</label><div class="customize-block l-h38">';
+                            for (var i = 0; i < value.shielding.perPair.length; i++) {
+                                if (value.shielding.perPair[i].layer_type != null) {
+                                    html += '<p><span>屏蔽层类型：</span>' + value.shielding.perPair[i].layer_type + '</p>';
+                                }
+                                if (value.shielding.perPair[i].coverage_percent != null) {
+                                    html += '<p><span>覆盖率（百分比）：</span>' + value.shielding.perPair[i].coverage_percent + '</p>';
+                                }
+                                if (value.shielding.perPair[i].material != null) {
+                                    html += '<p><span>材料信息：</span>' + value.shielding.perPair[i].material + '</p>';
+                                }
+                                if (value.shielding.perPair[i].material_part_number != null) {
+                                    html += '<p><span>BOM 中对应物料编号：</span>' + value.shielding.perPair[i].material_part_number + '</p>';
+                                }
+                                if (value.shielding.perPair[i].position != null) {
+                                    html += '<p><span>该层在屏蔽结构中的堆叠顺序：</span>' + value.shielding.perPair[i].position + '</p>';
+                                }
+                                if (value.shielding.perPair[i].notes != null) {
+                                    html += '<p><span>工艺或功能备注：</span>' + value.shielding.perPair[i].notes + '</p>';
+                                }
+                            }
+                            html += '</div></div>';
+                        }
+                        if (value.shielding.termination_method != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">是否使用吸波材料、导电布等额外屏蔽措施 :</label><div class="customize-block l-h38">' + value.shielding.termination_method + '</div></div>';
+                        }
+                        html += '</div></div></div></div>';
+                    }
+                    html += '</div>';
+                });
+                html += '</div></div>';
+                $(panelID + ' #cableConstructionLibrary').html(html);
+
+                tabs.render({
+                    elem: '.cableConstruction-layui-tabs',
+                    index: 0
+                });
+            }
+
+            /*PCB板信息*/
+            var pcbaLibrary = baseInfo.pcba_library;
+            if (pcbaLibrary != null) {
+                var html = '';
+                html += '<div class="layui-tabs layui-tabs-card layui-panel layui-inline pcba-layui-tabs"><ul class="layui-tabs-header layui-bg-tint">';
+                $.each(pcbaLibrary, function (key, value) {
+                    html += '<li>' + (value.part_number != null ? value.part_number : '-') + '</li>';
+                });
+                html += '</ul><div class="layui-tabs-body">';
+                $.each(pcbaLibrary, function (key, value) {
+                    html += '<div class="layui-tabs-item">';
+
+                    html += '<table><tr><td style="width: 152px;">PCBA的唯一键</td><td>' + (value.pcba_key || '-') + '</td></tr>';
+                    html += '<tr><td>类型</td><td>' + (value.pcba_type || '-') + '</td></tr><tr><td>厚度</td><td>' + (value.thickness_mm != null ? value.thickness_mm : "-") + '（mm）</td></tr>';
+                    html += '<tr><td>位置提示</td><td>' + (value.position_hint || '-') + '</td></tr><tr><td>是否为预装整</td><td>' + (value.is_preassembled == true ? "是" : "否") + '</td></tr>'
+                    html += '<tr><td>BOM 提供方式</td><td>' + (value.bom_mode || '-') + '</td></tr><tr><td>几何结构特征</td><td>' + (value.geometry_hint || '-') + '</td></tr>';
+                    html += '<td>用途说明</td><td>' + (value.description || '-') + '</td></tr></table>';
+
+                    if (value.pcb != null) {
+                        html += '<div class="layui-form-pane"><div class="layui-form-item layui-form-text"><label class="layui-form-label" style="width:100% !important;">PCB 结构</label>';
+                        html += '<div class="layui-input-block"><div class="text-b1 text-p20 l-h26">';
+                        if (value.pcb.part_number != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">物料号 :</label><div class="customize-block l-h38">' + value.pcb.part_number + '</div></div>';
+                        }
+                        if (value.pcb.nickname != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">简称 :</label><div class="customize-block l-h38">' + value.pcb.nickname + '</div></div>';
+                        }
+                        if (value.pcb.layers != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">层数 :</label><div class="customize-block l-h38">' + value.pcb.layers + '</div></div>';
+                        }
+                        if (value.pcb.thickness_mm != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">厚度（单位：毫米） :</label><div class="customize-block l-h38">' + value.pcb.thickness_mm + '</div></div>';
+                        }
+                        if (value.pcb.gold_finger_plating != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">金手指电镀信息 :</label><div class="customize-block l-h38">' + value.pcb.gold_finger_plating + '</div></div>';
+                        }
+                        if (value.pcb.material != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">板材 :</label><div class="customize-block l-h38">' + value.pcb.material + '</div></div>';
+                        }
+                        if (value.pcb.finish != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">表面处理方式 :</label><div class="customize-block l-h38">' + value.pcb.finish + '</div></div>';
+                        }
+                        if (value.pcb.description != null) {
+                            html += '<div class="customize-form-text"><label class="customize-form-label">描述 :</label><div class="customize-block l-h38">' + value.pcb.description + '</div></div>';
+                        }
+                        html += '</div></div></div></div>';
+                    }
+
+                    html += '</div>';
+                });
+                html += '</div></div>';
+                $(panelID + ' #pcbaLibrary').html(html);
+
+                tabs.render({
+                    elem: '.pcba-layui-tabs',
+                    index: 0
+                });
+            }
+
+            /*线缆配置*/
+            var legs = baseInfo.legs;
+            if (legs.length > 0) {
+                var html = '';
+                html += '<div class="layui-tabs layui-tabs-card layui-panel layui-inline legs-layui-tabs"><ul class="layui-tabs-header layui-bg-tint">';
+                $.each(legs, function (key, value) {
+                    html += '<li>' + (value.name != null ? value.name : '-') + '</li>';
+                });
+                html += '</ul><div class="layui-tabs-body">';
+                $.each(legs, function (key, value) {
+                    html += '<div class="layui-tabs-item">';
+                    var fromConnectorKey = new Array();
+                    var connectorRoles = new Array();
+                    var toConnectorKey = new Array();
+                    if (value.from_connector_key != null) {
+                        fromConnectorKey = Object.values(value.from_connector_key);
+                    }
+                    if (value.connector_roles != null) {
+                        connectorRoles = Object.values(value.connector_roles);
+                    }
+                    if (value.to_connector_key != null) {
+                        toConnectorKey = Object.values(value.to_connector_key);
+                    }
+                    html += '<div class="title"><span id="legs_name">' + value.name + '</span></div><table>';
+                    html += '<tr><td style="width: 152px;">起点</td><td>';
+                    if (fromConnectorKey != null && fromConnectorKey.length > 0) {
+                        html += '<span id="legs_from_connector_key">' + fromConnectorKey[0] + '</span> ';
+                    }
+                    if (connectorRoles.length > 0) {
+                        html += '→ <span id="legs_connector_roles_p1">' + connectorRoles[0] + '</span> ';
+                    }
+                    html += '</td></tr><tr><td>终点</td><td>';
+                    if (toConnectorKey != null && toConnectorKey.length > 0) {
+                        html += '<span id="legs_to_connector_key">' + toConnectorKey[0] + '</span> ';
+                    }
+                    if (connectorRoles.length > 1) {
+                        html += '→ <span id="legs_connector_roles_p2">' + connectorRoles[1] + '</span> ';
+                    }
+                    html += '</td></tr><tr><td>线缆结构</td><td><span id="legs_cable_construction_key">' + value.cable_construction_key + '</span></td></tr>';
+                    html += '<tr><td>备注</td><td><span id="legs_notes">' + (value.notes || '-') + '</span></td></tr></table>';
+
+                    html += '</div>';
+                });
+                html += '</div></div>';
+                $(panelID + ' #legs_list').html(html);
+
+                tabs.render({
+                    elem: '.legs-layui-tabs',
+                    index: 0
+                });
+            }
+
+            /*物料清单 (BOM)*/
+            var bom = baseInfo.bom_info || {};
+
+            // 连接器部件
+            if (bom.connector_parts && bom.connector_parts.length > 0) {
+                var html = '';
+                for (var i = 0; i < bom.connector_parts.length; i++) {
+                    html += '<tr><td>' + (bom.connector_parts[i].bom_no != null ? bom.connector_parts[i].bom_no : '-') + '</td><td>' + (bom.connector_parts[i].part_number != null ? bom.connector_parts[i].part_number : '-') + '</td>';
+                    html += '<td>' + (bom.connector_parts[i].name != null ? bom.connector_parts[i].name : '-') + '</td><td>' + (bom.connector_parts[i].supplier != null ? bom.connector_parts[i].supplier : '-') + '</td>';
+                    html += '<td>' + (bom.connector_parts[i].qty != null ? bom.connector_parts[i].qty : '-') + '</td><td>' + (bom.connector_parts[i].unit != null ? bom.connector_parts[i].unit : '-') + '</td>';
+                    html += '<td>' + (bom.connector_parts[i].description != null ? bom.connector_parts[i].description : "-") + '</td></tr>';
+                }
+                $(panelID + ' #connector_parts_list').html(html);
+            }
+
+            // 线缆构造部件
+            if (bom.cable_construction_parts && bom.cable_construction_parts.length > 0) {
+                var html = '';
+                for (var i = 0; i < bom.cable_construction_parts.length; i++) {
+                    html += '<tr><td>' + (bom.cable_construction_parts[i].bom_no != null ? bom.cable_construction_parts[i].bom_no : "-") + '</td><td>' + (bom.cable_construction_parts[i].part_number != null ? bom.cable_construction_parts[i].part_number : "-") + '</td>';
+                    html += '<td>' + (bom.cable_construction_parts[i].name != null ? bom.cable_construction_parts[i].name : "-") + '</td><td>' + (bom.cable_construction_parts[i].supplier != null ? bom.cable_construction_parts[i].supplier : "-") + '</td>';
+                    html += '<td>' + (bom.cable_construction_parts[i].qty != null ? bom.cable_construction_parts[i].qty : "-") + '</td><td>' + (bom.cable_construction_parts[i].unit != null ? bom.cable_construction_parts[i].unit : "-") + '</td>';
+                    html += '<td>' + (bom.cable_construction_parts[i].description != null ? bom.cable_construction_parts[i].description : "-") + '</td></tr>';
+                }
+                $(panelID + ' #cable_construction_parts_list').html(html);
+            }
+
+            // 标签部件
+            if (bom.label_parts && bom.label_parts.length > 0) {
+                var html = '';
+                for (var i = 0; i < bom.label_parts.length; i++) {
+                    html += '<tr><td>' + (bom.label_parts[i].bom_no != null ? bom.label_parts[i].bom_no : "-") + '</td><td>' + (bom.label_parts[i].part_number != null ? bom.label_parts[i].part_number : "-") + '</td>';
+                    html += '<td>' + (bom.label_parts[i].name != null ? bom.label_parts[i].name : "-") + '</td><td>' + (bom.label_parts[i].supplier != null ? bom.label_parts[i].supplier : "-") + '</td>';
+                    html += '<td>' + (bom.label_parts[i].qty != null ? bom.label_parts[i].qty : "-") + '</td><td>' + (bom.label_parts[i].unit != null ? bom.label_parts[i].unit : "-") + '</td>';
+                    html += '<td>' + (bom.label_parts[i].description != null ? bom.label_parts[i].description : "-") + '</td></tr>';
+                }
+                $(panelID + ' #label_parts_list').html(html);
+            }
+
+            // 包装部件
+            if (bom.packaging_parts && bom.packaging_parts.length > 0) {
+                var html = '';
+                for (var i = 0; i < bom.packaging_parts.length; i++) {
+                    html += '<tr><td>' + (bom.packaging_parts[i].bom_no != null ? bom.packaging_parts[i].bom_no : "-") + '</td><td>' + (bom.packaging_parts[i].part_number != null ? bom.packaging_parts[i].part_number : "-") + '</td>';
+                    html += '<td>' + (bom.packaging_parts[i].name != null ? bom.packaging_parts[i].name : "-") + '</td><td>' + (bom.packaging_parts[i].supplier != null ? bom.packaging_parts[i].supplier : "-") + '</td>';
+                    html += '<td>' + (bom.packaging_parts[i].qty != null ? bom.packaging_parts[i].qty : "-") + '</td><td>' + (bom.packaging_parts[i].unit != null ? bom.packaging_parts[i].unit : "-") + '</td>';
+                    html += '<td>' + (bom.packaging_parts[i].description != null ? bom.packaging_parts[i].description : "-") + '</td></tr>';
+                }
+                $(panelID + ' #packaging_parts_list').html(html);
+            }
+
+            // 其他部件
+            if (bom.other_parts && bom.other_parts.length > 0) {
+                var html = '';
+                for (var i = 0; i < bom.other_parts.length; i++) {
+                    html += '<tr><td>' + (bom.other_parts[i].bom_no != null ? bom.other_parts[i].bom_no : "-") + '</td><td>' + (bom.other_parts[i].part_number != null ? bom.other_parts[i].part_number : "-") + '</td>';
+                    html += '<td>' + (bom.other_parts[i].name != null ? bom.other_parts[i].name : "-") + '</td><td>' + (bom.other_parts[i].supplier != null ? bom.other_parts[i].supplier : "-") + '</td>';
+                    html += '<td>' + (bom.other_parts[i].qty != null ? bom.other_parts[i].qty : "-") + '</td><td>' + (bom.other_parts[i].unit != null ? bom.other_parts[i].unit : "-") + '</td>';
+                    html += '<td>' + (bom.other_parts[i].description != null ? bom.other_parts[i].description : "-") + '</td></tr>';
+                }
+                $(panelID + ' #other_parts_list').html(html);
+            }
+
+            /*图纸信息*/
+            if (drawingInfo != null) {
+                $(panelID + ' #drawing_no').text(drawingInfo.drawing_no != null ? drawingInfo.drawing_no : "-");
+                $(panelID + ' #drawing_title').text(drawingInfo.title != null ? drawingInfo.title : "-");
+                $(panelID + ' #drawing_part_no').text(drawingInfo.part_no != null ? drawingInfo.part_no : "-");
+                $(panelID + ' #drawing_customer_pn').text(drawingInfo.customer_pn != null ? drawingInfo.customer_pn : "-");
+                $(panelID + ' #drawing_customer_rev').text(drawingInfo.customer_rev != null ? drawingInfo.customer_rev : "-");
+                $(panelID + ' #drawing_scale').text(drawingInfo.scale != null ? drawingInfo.scale : "-");
+                $(panelID + ' #drawing_sheet').text(drawingInfo.sheet != null ? drawingInfo.sheet : "-");
+                $(panelID + ' #drawing_project_no').text(drawingInfo.project_no != null ? drawingInfo.project_no : "-");
+                $(panelID + ' #drawing_fw_version').text(drawingInfo.fw_version != null ? drawingInfo.fw_version : "-");
+                $(panelID + ' #drawing_company_name').text(drawingInfo.company_name != null ? drawingInfo.company_name : "-");
+                $(panelID + ' #drawing_drawn_by').text(drawingInfo.drawn_by != null ? drawingInfo.drawn_by : "-");
+                $(panelID + ' #drawing_checked_by').text(drawingInfo.checked_by != null ? drawingInfo.checked_by : "-");
+                $(panelID + ' #drawing_approved_by').text(drawingInfo.approved_by != null ? drawingInfo.approved_by : "-");
+                $(panelID + ' #drawing_date_drawn').text(drawingInfo.date_drawn != null ? drawingInfo.date_drawn : "-");
+                $(panelID + ' #drawing_date_checked').text(drawingInfo.date_checked != null ? drawingInfo.date_checked : "-");
+                $(panelID + ' #drawing_date_approved').text(drawingInfo.date_approved != null ? drawingInfo.date_approved : "-");
+                $(panelID + ' #drawing_notes').text(drawingInfo.notes != null ? drawingInfo.notes : "-");
+            }
+
+            /*版本历史*/
+            var revisionEntries = baseInfo.revision_entries;
+            if (revisionEntries && revisionEntries.length > 0) {
+                var html = '';
+                for (var i = 0; i < revisionEntries.length; i++) {
+                    html += '<div class="layui-timeline-item"><i class="layui-icon layui-timeline-axis"></i><div class="layui-timeline-content layui-text">';
+                    html += '<h3 class="layui-timeline-title">版本 ' + (revisionEntries[i].revision || '-') + ' (' + (revisionEntries[i].date || '-') + ')</h3><ul><li>ECN-NO：' + (revisionEntries[i].ecn_no || '-') + '</li>';
+                    html += '<li>修改内容：' + (revisionEntries[i].description || '-') + '</li><li>批准人: ' + (revisionEntries[i].approved_by || '-') + '</li></ul></div></div>';
+                }
+                $(panelID + ' #revisionEntries').html(html);
+            }
+
+            /*标识与包装*/
+            var identification = baseInfo.identification?.label;
+            var packaging = baseInfo.packaging;
+            if (identification != null || packaging != null) {
+                var html = '';
+                html += '<div class="layui-tabs layui-tabs-card layui-panel layui-inline identPackag-layui-tabs"><ul class="layui-tabs-header layui-bg-tint">';
+                if (identification != null) {
+                    html += '<li class="layui-this">标识要求</li>';
+                }
+                if (packaging != null) {
+                    html += '<li>包装信息</li>';
+                }
+                html += '</ul><div class="layui-tabs-body">';
+                if (identification != null) {
+                    html += '<div class="layui-tabs-item layui-show">';
+                    html += '<table><tr><td style="width: 152px;">是否需要该标签</td><td>' + (identification.required == true ? "是" : "否") + '</td></tr>';
+                    html += '<tr><td>标签内容</td><td>' + (identification.text != null ? identification.text : "-") + '</td></tr>';
+                    html += '<tr><td>标签颜色</td><td>' + (identification.color != null ? identification.color : "-") + '</td></tr>';
+                    html += '<tr><td>标签类型</td><td>' + (identification.label_type != null ? identification.label_type : "-") + '</td></tr>';
+                    html += '<tr><td>备注</td><td>' + (identification.remark != null ? identification.remark : "-") + '</td></tr></table>';
+                    html += '</div>';
+                }
+                if (packaging != null) {
+                    html += '<div class="layui-tabs-item">';
+                    html += '<table><tr><td style="width: 152px;">包装形式</td><td>' + (packaging.form != null ? packaging.form : "-") +'</td></tr>';
+                    html += '<tr><td>包装材料</td><td>' + (packaging.material != null ? packaging.material : "-") +'</td></tr>';
+                    html += '<tr><td>包装尺寸</td><td>' + (packaging.size_mm != null ? packaging.size_mm : "-") +'</td></tr>';
+                    html += '<tr><td>每包数量</td><td>' + (packaging.quantity_per_package != null ? packaging.quantity_per_package : "-") +'</td></tr>';
+                    html += '<tr><td>是否防静电</td><td>' + (packaging.anti_static != null ? packaging.anti_static : "-") +'</td></tr>';
+                    html += '<tr><td>是否防潮</td><td>' + (packaging.moisture_proof != null ? packaging.moisture_proof : "-") +'</td></tr>';
+                    html += '<tr><td>包装上是否贴标签</td><td>' + (packaging.has_label != null ? packaging.has_label : "-") +'</td></tr>';
+                    html += '<tr><td>备注</td><td>' + (packaging.remark != null ? packaging.remark : "-") +'</td></tr></table>';
+                    html += '</div>';
+                }
+                html += '</div></div>';
+
+                $(panelID + ' #identification-packaging').html(html);
+
+                tabs.render({
+                    elem: '.identPackag-layui-tabs',
+                    index: 0
+                });
+            }
+
+            /*合规性说明*/
+            var complianceNotes = baseInfo.compliance_notes;
+            if (complianceNotes && complianceNotes.length > 0) {
+                var html = '';
+                for (var i = 0; i < complianceNotes.length; i++) {
+                    html += '<li>' + complianceNotes[i] + '</li>';
+                }
+                $(panelID + ' #complianceNotes').html(html);
+            }
+        }
+
+        // ==========================================
+        // BOM 数据"拍平"处理
+        // ==========================================
+        function flattenBOMData(rawBom) {
+            const bomList = [];
+
+            const addParts = (partsArray, typeLabel) => {
+                if (!partsArray || !Array.isArray(partsArray)) return;
+                partsArray.forEach(part => {
+                    const seqNo = part.bom_no || (bomList.length + 1);
+
+                    bomList.push({
+                        id: seqNo,
+                        name: part.name || "-",
+                        code: part.part_number || "-",
+                        qty: part.qty || 0,
+                        material: part.description || part.material || typeLabel,
+                        weight: part.weight || "-"
+                    });
+                });
+            };
+
+            addParts(rawBom.connector_parts, "Connector");
+            addParts(rawBom.pcba_parts, "PCBA");
+            addParts(rawBom.cable_construction_parts, "Cable");
+            addParts(rawBom.fastener_parts, "Fastener");
+            addParts(rawBom.label_parts, "Label");
+            addParts(rawBom.packaging_parts, "Packaging");
+            addParts(rawBom.test_only_parts, "Test");
+            addParts(rawBom.process_consumable_parts, "Consumable");
+            addParts(rawBom.other_parts, "Other");
+
+            return bomList;
+        }
+
+        // 初始化预览页面
+        function initPreview() {
+            layui.use(['element', 'table', 'form', 'layer'], function(){
+                var table = layui.table;
+                var form = layui.form;
+                var layer = layui.layer;
+                element = layui.element; // 保存 element 实例到全局变量
+
+                const urlParams = new URLSearchParams(window.location.search);
+                const productId = urlParams.get('id');
+
+                if (!productId) {
+                    alert("缺少图纸ID参数");
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                // 异步加载数据 - 从JSON文件
+                $.getJSON('/js/DrawingAI.cable_assembly_processes.json', function(data) {
+                    globalDatabase = data.map(normalizeData);
+
+                    const productData = data.find(p => p._id === productId);
+                    if (!productData) {
+                        alert("未找到该ID对应的数据");
+                        return;
+                    }
+
+                    // --- 1. 加载历史上下文 ---
+                    const transferredHistory = sessionStorage.getItem('chatHistoryTransfer');
+                    if (transferredHistory) {
+                        const $divider = $('<div>', {
+                            style: 'text-align:center; margin: 10px 0; color: #999; font-size: 12px;',
+                            text: '—— 延续自上一次对话 ——'
+                        });
+                        $('#chatHistory').append($divider).append(transferredHistory);
+                        sessionStorage.removeItem('chatHistoryTransfer');
+                        $('#chatHistory').scrollTop($('#chatHistory')[0].scrollHeight);
+                    }
+
+                    // --- 2. 加载产品数据到左侧面板 ---
+                    loadProductData('', productData);
+
+                    // --- 3. 渲染右侧产品信息卡片 ---
+                    const normalizedProduct = normalizeData(productData);
+                    renderProductInfoCard(normalizedProduct);
+
+                    // --- 4. 渲染BOM表格 ---
+                    const rawBom = productData.cable_assembly?.bom_info || {};
+                    const bomList = flattenBOMData(rawBom);
+
+                    const finalBomList = bomList.length > 0 ? bomList : [{
+                        id: 1, name: "暂无BOM数据", code: "-", qty: "-", material: "-", weight: "-"
+                    }];
+
+                    // 计算BOM表格高度
+                    const bomContainer = document.querySelector('.bom-table-container');
+                    const bomHeight = bomContainer ? bomContainer.clientHeight - 30 : 400;
+
+                    table.render({
+                        elem: '#bomTable',
+                        data: finalBomList,
+                        height: bomHeight,
+                        cols: [[
+                            {field: 'id', title: '序号', width: 60, sort: true},
+                            {field: 'code', title: '图号/编码', width: 150},
+                            {field: 'name', title: '零件名称', minWidth: 200},
+                            {field: 'qty', title: '数量', width: 80, sort: true},
+                            {field: 'material', title: '材质/描述', width: 200},
+                            {field: 'weight', title: '单重', width: 80}
+                        ]],
+                        page: false,
+                        size: 'sm'
+                    });
+
+                    // --- 5. 初始化Canvas ---
+                    initCanvas(productId);
+
+                    // 初始调整画布大小
+                    setTimeout(() => {
+                        resizeCanvas();
+                        draw();
+                    }, 100);
+
+                    // 窗口大小变化时重新调整
+                    window.addEventListener('resize', () => {
+                        resizeCanvas();
+                        draw();
+                    });
+
+                    // --- 6. 绑定聊天输入 ---
+                    $('#userInput').on('keydown', function(e) {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleChatInput(normalizedProduct);
+                        }
+                    });
+                    $('.send-btn').on('click', () => handleChatInput(normalizedProduct));
+
+                    // --- 7. 监听TAB切换，重新调整画布大小 ---
+                    element.on('tab(mainTab)', function(data) {
+                        // 切换到画布TAB时重新调整画布大小
+                        if (data.index === 0) {
+                            setTimeout(() => {
+                                resizeCanvas();
+                                draw();
+                            }, 100);
+                        } else {
+                            // 切换到产品信息TAB时，重新渲染BOM表格以适应新高度
+                            setTimeout(() => {
+                                const bomContainer = document.querySelector('.bom-table-container');
+                                if (bomContainer) {
+                                    const bomHeight = bomContainer.clientHeight - 30;
+                                    table.resize('bomTable', bomHeight);
+                                }
+                            }, 100);
+                        }
+                    });
+
+                    // 监听产品信息内部TAB切换
+                    element.on('tab(infoTab)', function(data) {
+                        // 如果切换到BOM TAB，重新调整表格高度
+                        if (data.index === 0) {
+                            setTimeout(() => {
+                                const bomContainer = document.querySelector('.bom-table-container');
+                                if (bomContainer) {
+                                    const bomHeight = bomContainer.clientHeight - 30;
+                                    table.resize('bomTable', bomHeight);
+                                }
+                            }, 100);
+                        }
+                    });
+
+                    // 重新渲染表单和折叠面板
+                    form.render();
+                    element.render();
+
+                }).fail(function() {
+                    alert("加载数据失败，请确保 DrawingAI.cable_assembly_processes.json 文件存在且使用 HTTP 服务器打开。");
+                });
+            });
+        }
+
+        // 渲染右侧初始产品信息卡片
+        function renderProductInfoCard(product) {
+            const thumbSrc = `https://picsum.photos/seed/${product.imgSeed}/200/200.jpg`;
+
+            const cardHtml = `
+                <div class="product-card">
+                    <div class="p-card-header">
+                        <img src="${thumbSrc}" class="p-card-thumb">
+                        <div class="p-card-info">
+                            <div class="p-title">${product.title}</div>
+                            <div class="p-row">物料编号: <span>${product.raw.cable_assembly?.part_number || '-'}</span></div>
+                            <div class="p-row">分类: <span>${product.category}</span></div>
+                            <div class="p-row">组装类型: <span>${product.raw.cable_assembly?.assembly_type || '-'}</span></div>
+                        </div>
+                    </div>
+                    <div class="p-tags">
+                        ${product.tags.map(t => `<span class="p-tag">${t}</span>`).join('')}
+                    </div>
+                    <div style="font-size:13px; color:#4b5563; line-height:1.4; margin-top:5px;">
+                        ${product.desc}
+                    </div>
+                </div>
+            `;
+
+            const $msg = $('<div>', { class: 'message ai' });
+            $msg.html(cardHtml);
+            $('#chatHistory').append($msg);
+        }
+
+        function handleChatInput(product) {
+            const text = $('#userInput').val().trim();
+            if (!text) return;
+
+            const $userMsg = $('<div>', { class: 'message user', text: text });
+            $('#chatHistory').append($userMsg);
+            $('#userInput').val('');
+            $('#chatHistory').scrollTop($('#chatHistory')[0].scrollHeight);
+
+            setTimeout(() => {
+                const historyHtml = sessionStorage.getItem('chatHistoryTransfer');
+                let reply = "我明白您的意思。";
+
+                if (text.includes("BOM") || text.includes("清单") || text.includes("零件")) {
+                    reply = `该图纸的 BOM 清单已在左侧产品信息Tab中显示，共包含 connector_parts 和 cable_construction_parts 等组件。`;
+                }
+                else if (text.includes("材质") && (historyHtml?.includes("红") || historyHtml?.includes("PVC"))) {
+                    reply = `结合您之前提到的需求，该线缆护套材质为 PVC，具体请参考左侧BOM表。`;
+                }
+                else if (text.includes("描述") || text.includes("介绍")) {
+                    reply = `${product.desc}`;
+                }
+                else if (text.includes("尺寸")) {
+                    reply = `该图纸的标准尺寸为 ${product.dims}。`;
+                }
+
+                const $aiMsg = $('<div>', { class: 'message ai', text: reply });
+                $('#chatHistory').append($aiMsg);
+                $('#chatHistory').scrollTop($('#chatHistory')[0].scrollHeight);
+            }, 600);
+        }
+
+        // Canvas 状态管理
+        const canvasState = {
+            scale: 1,
+            offsetX: 0,
+            offsetY: 0,
+            isDragging: false,
+            startX: 0,
+            startY: 0,
+            seedId: null
+        };
+
+        let canvas, ctx, width, height;
+
+        function initCanvas(seedId) {
+            canvas = document.getElementById('cadCanvas');
+            ctx = canvas.getContext('2d');
+            canvasState.seedId = seedId;
+
+            resizeCanvas();
+
+            canvas.addEventListener('mousedown', (e) => {
+                canvasState.isDragging = true;
+                canvasState.startX = e.clientX;
+                canvasState.startY = e.clientY;
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (!canvasState.isDragging) return;
+                const dx = e.clientX - canvasState.startX;
+                const dy = e.clientY - canvasState.startY;
+
+                canvasState.offsetX += dx;
+                canvasState.offsetY += dy;
+
+                canvasState.startX = e.clientX;
+                canvasState.startY = e.clientY;
+
+                draw();
+            });
+
+            window.addEventListener('mouseup', () => {
+                canvasState.isDragging = false;
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomSensitivity = 0.001;
+                const delta = -e.deltaY * zoomSensitivity;
+                const newScale = canvasState.scale + delta;
+
+                if (newScale > 0.1 && newScale < 5.0) {
+                    canvasState.scale = newScale;
+                    draw();
+                    updateZoomDisplay();
+                }
+            });
+
+            draw();
+        }
+
+        function resizeCanvas() {
+            const parent = canvas.parentElement;
+            if (parent && parent.clientWidth && parent.clientHeight) {
+                canvas.width = parent.clientWidth;
+                canvas.height = parent.clientHeight - 36;
+                width = canvas.width;
+                height = canvas.height;
+            }
+        }
+
+        function updateZoomDisplay() {
+            $('#zoomDisplay').text(Math.round(canvasState.scale * 100) + '%');
+        }
+
+        function draw() {
+            if (!canvas || !ctx) return;
+
+            ctx.fillStyle = '#1e1e1e';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.save();
+            ctx.translate(width / 2 + canvasState.offsetX, height / 2 + canvasState.offsetY);
+            ctx.scale(canvasState.scale, canvasState.scale);
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#2d2d2d';
+            ctx.lineWidth = 1 / canvasState.scale;
+            const gridSize = 20;
+            const limit = 5000;
+            for(let x=-limit; x<=limit; x+=gridSize) {
+                ctx.moveTo(x, -limit); ctx.lineTo(x, limit);
+            }
+            for(let y=-limit; y<=limit; y+=gridSize) {
+                ctx.moveTo(-limit, y); ctx.lineTo(limit, y);
+            }
+            ctx.stroke();
+
+            const pseudoRandom = (function(seed) {
+                let value = 0;
+                for(let i=0; i<seed.length; i++) value += seed.charCodeAt(i);
+                return function() {
+                    value = (value * 9301 + 49297) % 233280;
+                    return value / 233280;
+                }
+            })(canvasState.seedId);
+
+            const shapeCount = 5 + Math.floor(pseudoRandom() * 5);
+
+            for(let i=0; i<shapeCount; i++) {
+                ctx.beginPath();
+                ctx.strokeStyle = `hsl(${pseudoRandom() * 360}, 70%, 60%)`;
+                ctx.lineWidth = 2 / canvasState.scale;
+                const type = pseudoRandom();
+                const size = 50 + pseudoRandom() * 100;
+
+                if(type < 0.3) {
+                    ctx.arc((pseudoRandom()-0.5)*500, (pseudoRandom()-0.5)*500, size, 0, Math.PI*2);
+                } else if(type < 0.6) {
+                    const x = (pseudoRandom()-0.5)*500;
+                    const y = (pseudoRandom()-0.5)*500;
+                    ctx.rect(x, y, size, size*0.6);
+                } else {
+                    ctx.moveTo((pseudoRandom()-0.5)*500, (pseudoRandom()-0.5)*500);
+                    ctx.lineTo((pseudoRandom()-0.5)*500, (pseudoRandom()-0.5)*500);
+                }
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        // 页面加载完成后执行
+        $(document).ready(function() {
+            initPreview();
+        });
+    </script>
+
+</body>
+</html>
